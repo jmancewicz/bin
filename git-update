@@ -1,0 +1,10 @@
+#!/bin/sh
+
+git mkarchive
+
+## git update
+git stash
+git pull
+git stash pop
+
+git unarchive

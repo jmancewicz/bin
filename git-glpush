@@ -1,0 +1,22 @@
+branch=$(git rev-parse --abbrev-ref HEAD 2> /dev/null)
+# git push origin HEAD:jmancewicz/dev/$branch --force
+
+# Check for u_int which works in linux but not in windows
+if git grep -q u_int ; then
+    echo Replace u_int with uint32_t
+    git grep -w u_int
+    exit 1
+fi
+
+
+# Format the code. This may create uncommitted files
+./format_code.sh
+
+if git diff-index --quiet HEAD --; then
+    # No uncommitted files so push
+    echo git push --force --set-upstream origin $branch
+    git push --force --set-upstream origin $branch
+else
+    echo There are uncommitted changes
+    exit 1
+fi

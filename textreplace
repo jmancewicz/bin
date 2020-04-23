@@ -1,0 +1,280 @@
+#!/usr/bin/perl
+#
+# Replace all instances of a text string in regular text files.
+# Authors:
+#                 Joe Mancewicz 2000 (rewittin in perl)
+#
+# use strict;
+use Getopt::Std;
+getopts( 'vise' );
+
+#
+# Set help text and modes
+# Do not use mode characters in the queue
+#
+my $norm = "";
+my $bold = "";
+my $blok = "";
+
+if (!exists($ENV{QTASKTAG})) {
+    chomp($norm = `tput sgr0`);
+    chomp($bold = `tput bold`);
+    chomp($blok = `tput smso`);
+}
+
+chomp( my $prog = `basename $0` );
+
+#
+# Set usage
+#
+my $USAGE = "usage: ${bold}${prog}${norm} [-v] [-i] [-s] [-e] oldString newString files...";
+
+#
+# Usage and arg check
+#
+sub usage {
+    print STDERR <<XXX
+
+    $USAGE
+
+    ${bold}-v${norm} verbose mode. Display all instances while replacing.
+    ${bold}-i${norm} interactive mode. Display, then ask for confirmation.
+    ${bold}-s${norm} silent.
+    ${bold}-e${norm} expression mode. Experts only!
+
+    Replaces all instances of one text string with another.
+    Only regular text files may be modified.
+    Strings containing blanks or special characters must be quoted:
+        'like \$ this' for example (csh only) or
+        "like \\\$ this" for example (both parsley and csh)
+    Using quotes or protecting special characters are skills
+    that should be learned from csh or parsley documentation.
+    If you don't know what you are doing, don't use this tool.
+
+    Please read the $prog web manpage for more detail.
+
+    Owner:  jets\@rhythm.com
+    Author: joe
+
+XXX
+
+}
+#
+#
+# Options and defaults
+#
+
+my $V = (defined($opt_v) || defined($opt_i)); ## Verbose
+my $I = defined($opt_i); ## Interactive
+my $S = defined($opt_s); ## Silent
+my $E = defined($opt_e); ## Expressions
+
+if ($#ARGV < 2) {
+    usage;
+    exit();
+}
+
+#
+# Catch args so that multiple file lists are possible
+#
+my ($old,$new,@files) = (@ARGV);
+
+#
+# Set either reg exp or string comparison
+#
+my $oldRE = ($E) ? $old : "\Q${old}\E";
+my $newRE = ($E) ? $new : "\Q${new}\E";
+
+sub grepForFirstMatch {
+
+    my ($file,$oldRE) = @_;
+    open (FILE,$file) || die "Couldn't open \"$file\".\n";
+
+    while (<FILE>) {
+	chomp();
+	if (m|$oldRE|) {
+	    close( FILE );
+	    return 1;
+	}
+    }
+
+    close( FILE );
+    return 0;
+}
+
+sub grepForAllMatches {
+
+    my ($file,$oldRE) = @_;
+    open (FILE,$file) || die "Couldn't open \"$file\".\n";
+
+    my $string = "";
+    while (<FILE>) {
+	chomp();
+	if (m|$oldRE|) {
+	    $string .= "$_\n";
+	}
+    }
+
+    close( FILE );
+    return $string;
+}
+
+sub printReplacing {
+    my ($file) = @_;
+    return if ($S);
+    print <<XXX
+
+  Replace text:  ${blok}$old${norm}
+     with text:  ${blok}$new${norm}
+       in file:  ${blok}$file${norm}
+
+XXX
+}
+
+#
+# Arg check
+#
+if ($#files == -1) {
+    print "$USAGE\n";
+    exit 0;
+}
+
+#
+# Special character checks
+#
+my $separator = "|";
+my $separatorRE = "\\" . $separator;
+if ("$old $new" =~ m/$separatorRE/) {
+    print "Special character: ${separator} not permitted\n";
+    exit 0;
+}
+
+#
+# Queue checks
+#
+if ($I && exists($ENV{QTASKTAG})) {
+    $I = 0;
+}
+
+
+#
+# Do it
+#
+foreach my $file (@files) {
+
+    #
+    # Check file exists
+    #
+    if (! -e $file) {
+	print "${file}: File not found.\n";
+	print "Skipping...\n";
+	next
+    }
+
+    #
+    # Check filetype
+    #
+    chomp( my $filetype = `/usr/bin/file $file`);
+    if ($filetype !~ m|\btext\b|) {
+	print "$filetype\n";
+	print "Non-text filetype, skipping...\n";
+	next
+    }
+
+    #
+    # Set names
+    #
+    chomp( my $workingDir  = `dirname $file`);
+    chomp( my $basename  = `basename $file`);
+    my $replaceFile = "$workingDir/.${basename}.replace";
+
+    #
+    # Check for instances of pattern
+    #
+    if ( grepForFirstMatch($file,$oldRE) ) {
+
+	printReplacing $file;
+
+	#
+	# Verbose, display instances
+	#
+	if ( $V ) {
+
+	    print "instances are...\n\n";
+	    # Display and tee to a file for redisplay later
+	    my ($instances) = grepForAllMatches($file,$oldRE);
+
+	    $instances =~ s/($oldRE)/$blok$1$norm/g;
+
+	    print "$instances\n";
+	}
+
+	# Interactive, question user
+	#
+	if ( $I ) {
+	    print "Proceed? (y/n)? ";
+	    my $response = <STDIN>;
+	    if ($response !~ m|^y|i) {
+		print "Skipping...\n";
+		next;
+	    }
+	}
+	#
+	# Run the sed
+	#
+	open (FILE,$file) || die "Couldn't open \"$file\".\n";
+	open (REPLACE_FILE,">$replaceFile") || die "Couldn't open \"$replaceFile\".\n";
+	my $replacements = "";
+	my $cnt = 0;
+	while (<FILE>) {
+	    chomp();
+	    my $incr = 0;
+	    if (($incr += (s|$oldRE|$new|go)) && $V) {
+		$replacements .= "$_\n";
+	    }
+            $cnt += $incr;
+	    print REPLACE_FILE "$_\n";
+	}
+        close FILE;
+	close REPLACE_FILE;
+
+	#
+	# Replace file, check for errors
+	#
+        # I overwrite the existing file only to force any links to be preserved.
+	if (open (FILE,">$file")) {
+	    open (REPLACE_FILE,"$replaceFile") || die "Couldn't open \"$replaceFile\".\n";
+	    while (<REPLACE_FILE>) {
+		print FILE;
+	    }
+	    close FILE;
+	    close REPLACE_FILE;
+	} else {
+	    print "permission ERROR!\n";
+	    print "cannot overwrite $file\n";
+	    print "cannot recreate permissions\n";
+
+	    unlink $replaceFile;
+	    exit 1;
+	}
+	unlink $replaceFile;
+
+	#
+	# Verbose, display replacements
+	#
+	if ( $V ) {
+
+	    print "replacements are...\n\n";
+	    # Display corrected strings only
+	    $replacements =~ s/($newRE)/$blok$1$norm/g;
+
+	    print "$replacements\n";
+	}
+
+        print "Replaced $cnt occurrences.\n" if (!$S);
+    } else {
+	# No patterns found
+	print "there are no instances of ${bold}$old${norm} " .
+	    "in ${bold}$file${norm}\n" if (!$S);
+    }
+}

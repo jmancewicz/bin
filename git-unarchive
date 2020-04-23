@@ -1,0 +1,18 @@
+#!/bin/sh
+
+archive=/tmp/archive
+
+## find files that have not changed and replace them
+for i in `find $archive/ -type f | sed "s:$archive/::"`
+do
+    md51=`cat $archive/$i | md5sum `
+    md52=`cat $i | md5sum `
+
+    if [ "$md51" == "$md52" ]
+    then
+	echo same: $i
+	cp -p $archive/$i $i
+    else
+	echo differs: $i
+    fi
+done
