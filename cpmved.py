@@ -6,7 +6,14 @@ import re
 import os
 import shutil
 import argparse
+import subprocess
 
+
+def in_git(file_name):
+    return subprocess.check_output(['git', 'ls-files', file_name]).decode().strip('\n') == file_name
+
+def git_move(old_name, new_name):
+    return subprocess.check_output(['git', 'mv', old_name, new_name])
 
 def cped(source_pattern, target_pattern, move, force, dry_run):
     source_glob = source_pattern.replace('=', '*')
@@ -17,6 +24,7 @@ def cped(source_pattern, target_pattern, move, force, dry_run):
         target_left = target_match.group(1)
         target_right = target_match.group(2)
         for source_file in source_files:
+            is_in_git = in_git(source_file)
             m = re.match(source_regex, source_file)
             if m:
                 match = m.group(1)
@@ -25,9 +33,14 @@ def cped(source_pattern, target_pattern, move, force, dry_run):
                     print(f'{target_file} exists.')
                 else:
                     if move:
-                        print(f'mv {source_file} {target_file}')
-                        if not dry_run:
-                            shutil.move(source_file, target_file)
+                        if is_in_git:
+                            print(f'git mv {source_file} {target_file}')
+                            if not dry_run:
+                                git_move(source_file, target_file)
+                        else:
+                            print(f'mv {source_file} {target_file}')
+                            if not dry_run:
+                                shutil.move(source_file, target_file)
                     else:
                         print(f'cp {source_file} {target_file}')
                         if not dry_run:

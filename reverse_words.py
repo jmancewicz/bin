@@ -1,54 +1,27 @@
 #!/usr/bin/env python3
 
-import sys
 
-# load words
-words_file = 'enable1.txt'
+def main():
+    words_file = 'enable1.txt'
+    word_set, words = load_words(words_file)
+    print_reverse_matches(word_set, words)
 
-words = []
-with open(words_file) as fp:
-    for line in fp.readlines():
-        line = line.strip('\n')
-        # print(line)
-        words.append(line)
 
-orig = " ".join(sys.argv[1:])
-args = sys.argv[1:]
-for w, arg in enumerate(args):
-    caps = arg == arg.capitalize()
-    arg = arg.lower()
-    l = len(arg)
+def load_words(words_file):
+    word_set = set()
+    words = []
+    with open(words_file) as fp:
+        for line in fp.readlines():
+            line = line.strip('\n')
+            words.append(line)
+            word_set.add(line)
+    return word_set, words
+
+
+def print_reverse_matches(word_set, words):
     for word in words:
-        ll = len(word)
+        reverse_word = word[::-1]
+        if reverse_word in word_set:
+            print(word, reverse_word)
 
-        # Same length as the arg word
-        if ll == l and word != arg:
-            for i in range(ll):
-                if word[:i] == arg[:i] and word[i + 1:] == arg[i + 1:]:
-                    # print(f'{arg} => {word}')
-                    if caps:
-                        word = word.capitalize()
-                    new_args = args[:w] + [word] + args[w+1:]
-                    print(f'{" ".join(new_args)}')
-
-        # if we remove a letter from the arg
-        if ll == l - 1:
-            for i in range(l):
-                # print(i, arg, arg[:i], word[i + 1:], arg[:i] + arg[i + 1:])
-                if arg[:i] + arg[i + 1:] == word:
-#                    print(f'{arg} => {word}')
-                    if caps:
-                        word = word.capitalize()
-                    new_args = args[:w] + [word] + args[w+1:]
-                    print(f'{" ".join(new_args)}')
-
-        # if we remove a letter from the word (add a letter to the arg
-        if ll == l + 1:
-            for i in range(l):
-                # print(i, arg, arg[:i], word[i + 1:], arg[:i] + arg[i + 1:])
-                if word[:i] + word[i + 1:] == arg:
-#                    print(f'{arg} => {word}')
-                    if caps:
-                        word = word.capitalize()
-                    new_args = args[:w] + [word] + args[w+1:]
-                    print(f'{" ".join(new_args)}')
+main()

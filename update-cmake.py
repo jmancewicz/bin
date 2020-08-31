@@ -65,6 +65,13 @@ class Project:
 
         output = stdout.decode('utf-8').split('\n')
 
+        process = subprocess.Popen(['find', 'moc', '-type', 'f'], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        stdout, stderr = process.communicate()
+        # stdout, stderr
+
+        output += stdout.decode('utf-8').split('\n')
+
         source_files = set()
         include_dirs = set()
         for file in output:
@@ -80,7 +87,7 @@ class Project:
         return source_files, include_dirs
 
     def add_include_dirs(self, include_dirs):
-        paths = ['_build/target-deps', '.', './h', '../h', 'build/version', '/usr/include/qt4/Qt',
+        paths = ['_build/ogn/include', '_build/target-deps', '.', './h', '../h', 'build/version', '/usr/include/qt4/Qt',
                  '/usr/include/qt4/QtCore', '/usr/include/qt4/QtGui']
         for path in paths:
             if os.path.exists(path):
@@ -99,14 +106,51 @@ class Project:
         for d in sorted(include_dirs):
             self._print(f'include_directories({d})')
 
+    def include_other(self):
+        for other in ['../CMakeCommon.txt', 'CMakeOthers.txt']:
+            if os.path.exists(other):
+                self._print(f'include({other})')
+
+    def add_exec(self, source_files):
+        self.add('executable', self.project, source_files)
+
+    def add_libs_exec(self, source_files):
+        libs = dict()
+        main_files = []
+        for file in source_files:
+            lib = file.split('/')[0]
+
+            excluded = ['h', 'SAMPLE', 'needles']
+            if lib in excluded:
+                continue
+
+            if lib == 'src':
+                main_files.append(file)
+                continue
+
+            lib = f'lib{lib}'
+            if lib not in libs.keys():
+                libs[lib] = []
+            libs[lib].append(file)
+
+        for lib, files in sorted(libs.items()):
+            self.add('library', f'{lib} SHARED', files)
+
+        self.add_exec(main_files)
+
+        names = "\n        ".join(sorted(libs.keys()))
+        self._print(f'target_link_libraries({self.project} {names}\n)')
+
     def write(self):
         self.add_header()
 
         source_files, include_dirs = self.get_source_files()
 
         self.add_include_dirs(include_dirs)
+        self.include_other()
 
-        self.add('executable', self.project, source_files)
+        self.add_exec(source_files)
+        # self.add_libs_exec(source_files)
 
         cmakelists = 'CMakeLists.txt'
         with open(cmakelists, 'w') as fp:

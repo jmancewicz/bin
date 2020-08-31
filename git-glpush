@@ -10,7 +10,7 @@ fi
 
 
 # Format the code. This may create uncommitted files
-./format_code.sh
+# ./format_code.sh
 
 if git diff-index --quiet HEAD --; then
     # No uncommitted files so push

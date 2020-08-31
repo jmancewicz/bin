@@ -16,6 +16,11 @@ def spin(bet):
     weight = [2, 3, 5, 10, 20]
     number = [12, 6, 4, 2, 1]
 
+    total = sum(number)
+    for w, n in zip(weight, number):
+        print(w, n, total, w * n / total)
+    exit(0)
+
     # Use double list comprehension to make choices
     choices = [x for i, n in enumerate(number) for x in [i] * n]
     choice = random.choice(choices)
