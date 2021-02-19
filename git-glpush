@@ -8,6 +8,12 @@ if git grep -q u_int ; then
     exit 1
 fi
 
+~/bin/python/pre-push-check.py
+retVal=$?
+if [ $retVal -ne 0 ]; then
+    echo Failed Pre-push-check
+    exit 1
+fi
 
 # Format the code. This may create uncommitted files
 # ./format_code.sh

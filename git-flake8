@@ -1,0 +1,2 @@
+git diff --name-only origin/main \*.py | xargs \
+  flake8 --format=abspath --extend-ignore=E126

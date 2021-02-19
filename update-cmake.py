@@ -49,7 +49,9 @@ class Project:
         self._print(')')
 
     def add_header(self):
-        self._print('set(CMAKE_CUDA_COMPILER /usr/local/cuda-10.2/bin/nvcc)')
+        # self._print('set(CMAKE_CUDA_COMPILER /usr/local/cuda-10.2/bin/nvcc)')
+        self._print(
+            'set(CMAKE_CUDA_COMPILER /home/jmancewicz/packman-repo/chk/cuda/10.1.168-1-linux-x86_64/bin/nvcc)')
         self._print('')
         self._print('cmake_minimum_required(VERSION 3.15)')
         self._print(f'project({self.project} CUDA CXX)')
@@ -87,7 +89,15 @@ class Project:
         return source_files, include_dirs
 
     def add_include_dirs(self, include_dirs):
-        paths = ['_build/ogn/include', '_build/target-deps', '.', './h', '../h', 'build/version', '/usr/include/qt4/Qt',
+        paths = ['_build/kit_release/include',
+                 '_build/kit_debug/include',
+                 '_build/ogn/include',
+                 '_build/target-deps',
+                 '.',
+                 './h',
+                 '../h',
+                 'build/version',
+                 '/usr/include/qt4/Qt',
                  '/usr/include/qt4/QtCore', '/usr/include/qt4/QtGui']
         for path in paths:
             if os.path.exists(path):
@@ -152,9 +162,14 @@ class Project:
         self.add_exec(source_files)
         # self.add_libs_exec(source_files)
 
+        self.add_set_priority()
+
         cmakelists = 'CMakeLists.txt'
         with open(cmakelists, 'w') as fp:
             fp.write(self.text)
+
+    def add_set_priority(self):
+        self._print(f'set_property(TARGET {self.project} PROPERTY CUDA_ARCHITECTURES 35 50 72)')
 
 
 project = Project()

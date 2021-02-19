@@ -1,9 +1,11 @@
+#!/usr/bin/env python3
+
 import subprocess
 
 PIPE = subprocess.PIPE
 
-copyright_string = \
-    """# Copyright (c) 2020, NVIDIA CORPORATION.  All rights reserved.
+copyright_string_py = \
+    """# Copyright (c) 2021, NVIDIA CORPORATION.  All rights reserved.
 #
 # NVIDIA CORPORATION and its licensors retain all intellectual property
 # and proprietary rights in and to this software, related documentation
@@ -13,9 +15,11 @@ copyright_string = \
 #
 """
 
+copyright_string_cpp = copyright_string_py.replace('#', '//')
+
 
 def update():
-    reset()
+    # reset()
     files = get_python_files()
     update_files(files)
 
@@ -30,12 +34,16 @@ def update_file(file):
         lines = fp.readlines()
     print(lines)
     with open(file, 'w') as fp:
-        fp.write(copyright_string)
+        if file.endswith('.py'):
+            fp.write(copyright_string_py)
+        if file.endswith('.cpp'):
+            fp.write(copyright_string_cpp)
         fp.writelines(lines)
 
 
 def get_python_files():
-    process = subprocess.Popen(['git', 'grep', '-L', 'Copyright.*NVIDIA CORPORATION', '*.py'],
+    process = subprocess.Popen(['git', 'grep', '-L', 'Copyright.*NVIDIA CORPORATION', '*.py',
+                                '*.cpp'],
                                stdout=PIPE, stderr=PIPE)
     stdoutput, stderroutput = process.communicate()
     files = stdoutput.decode().split('\n')
