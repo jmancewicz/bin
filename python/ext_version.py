@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from datetime import date
+import datetime
 import argparse
 import subprocess
 import json
@@ -8,6 +8,7 @@ import re
 import toml
 import sys
 from termcolor import colored
+from extension_utils import get_extensions, get_extension_file, get_changelog_file
 
 required_keys = ['authors', 'category', 'changelog', 'description', 'icon', 'keywords',
                  'preview_image', 'readme', 'repository', 'title', 'version']
@@ -17,7 +18,7 @@ list_choices = ['all'] + all_keys
 
 
 def expand_list_choices():
-    sys.argv = list(str(c).lower() for c in sys.argv[0:])
+    # sys.argv = list(str(c).lower() for c in sys.argv[0:])
     i = None
     if '-l' in sys.argv:
         i = sys.argv.index('-l')
@@ -44,6 +45,8 @@ parser.add_argument('-b', '--bump', type=str, help='bump the version for the ext
 parser.add_argument('-l', '--list', type=str, help='list attributes', nargs='?', const='all',
                     choices=list_choices)
 parser.add_argument('-e', '--edit', action='store_true', help='edit extension.toml')
+parser.add_argument('-z', '--zero-buffer', action='store_true', help='zero buffer dates in '
+                                                                     'changelogs')
 parser.add_argument('-v', '--verify', action='store_true', help='verify the keys in extension.toml')
 
 args = parser.parse_args()
@@ -51,9 +54,13 @@ args = parser.parse_args()
 
 def main():
     extensions = get_extensions(args.extensions)
+    print('e', args.extensions)
+    print('e', extensions)
+    extensions = sorted(extensions)
     if args.bump:
         for extension in extensions:
             version = bump_changelog(extension, args.bump)
+            print('v', version)
             bump_extension(extension, version)
 
     if args.list:
@@ -64,6 +71,10 @@ def main():
     if args.verify:
         for extension in extensions:
             verify_extension(extension)
+
+    if args.zero_buffer:
+        for extension in extensions:
+            buffer_changelog_dates(extension)
 
     if args.edit:
         files = [get_extension_file(e) for e in extensions]
@@ -125,7 +136,7 @@ def bump_changelog(extension, bump):
         if m:
             major, minor, tiny = m.groups()
             major, minor, tiny = bump_version(major, minor, tiny, bump)
-            today = date.today()
+            today = datetime.date.today()
             date_str = today.strftime("%Y-%m-%d")
             version = f'{major}.{minor}.{tiny}'
             change = f'## [{version}] - {date_str}\n### Changed\n- TODO: add change\n\n'
@@ -136,9 +147,27 @@ def bump_changelog(extension, bump):
     return version
 
 
-def get_changelog_file(extension):
-    file = f'source/extensions/{extension}/docs/CHANGELOG.md'
-    return file
+def buffer_changelog_dates(extension):
+    file = get_changelog_file(extension)
+
+    if file is None:
+        return
+
+    if not os.path.exists(file):
+        print(f'File not found: {file}')
+        return
+
+    lines = read_lines(file)
+    for i in range(len(lines)):
+        m = re.match(r'^#+\s+\[(\d+)\.(\d+)\.(\d+)]\s+-\s+(\d{4})-(\d{1,2})-(\d{1,2})', lines[i])
+        if m:
+            original_line = lines[i]
+            lines[i] = re.sub(r'-(\d)\b', r'-0\1', lines[i])
+
+            if original_line != lines[i]:
+                print(original_line, end='')
+                print(lines[i])
+    write_lines(file, lines)
 
 
 def bump_extension(extension, version):
@@ -150,11 +179,6 @@ def bump_extension(extension, version):
             lines[i] = f'version = "{version}"\n'
             break
     write_lines(file, lines)
-
-
-def get_extension_file(extension):
-    file = f'source/extensions/{extension}/config/extension.toml'
-    return file
 
 
 def bump_version(major, minor, tiny, bump):
@@ -174,33 +198,6 @@ def read_lines(file):
 def write_lines(file, lines):
     with open(file, 'w') as fp:
         return fp.writelines(lines)
-
-
-def get_extensions(extensions):
-    pfx = 'omni.anim'
-    dirs = get_all_extensions()
-    output = set()
-    for extension in extensions:
-        for directory in dirs:
-            output = output.union(re.findall(fr'({pfx}\.\w*{extension}\w*)', directory))
-    output = sorted(output)
-    return output
-
-
-# def get_extension(extension):
-#     if '.' not in extension:
-#         dirs = get_all_extensions()
-#
-#         extension_pfx = 'omni.anim'
-#         extension = f'{extension_pfx}.{extension}'
-#     return extension
-
-
-def get_all_extensions():
-    extension_pfx = 'omni.anim'
-    dirs = os.listdir('source/extensions')
-    dirs = [d for d in dirs if d.startswith(extension_pfx)]
-    return dirs
 
 
 main()

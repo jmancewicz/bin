@@ -57,6 +57,7 @@ class Project:
         self._print(f'project({self.project} CUDA CXX)')
         self._print('')
         self._print('set(CMAKE_CXX_STANDARD 14)')
+        self._print('set(CMAKE_CUDA_STANDARD 14)')
         self._print('')
 
     def get_source_files(self):
