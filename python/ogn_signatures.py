@@ -9,8 +9,8 @@ parser.add_argument('-g', '--gpu', action='store_true', help='add _gpu to types'
 parser.add_argument('-c', '--call', action='store_true', help='write the call')
 parser.add_argument('-cg', '--call-gpu', action='store_true', help='write the call with gpu')
 parser.add_argument('-cc', '--call-cpu', action='store_true', help='write the call with cpu')
-parser.add_argument('-cv', '--call-vars', action='store_true', help='write the call with '
-                                                                    'vars')
+parser.add_argument('-cv', '--call-vars', action='store_true', help='write the call with vars')
+parser.add_argument('-cl', '--class', action='store_true', help='write the class')
 args = parser.parse_args()
 
 
@@ -25,25 +25,16 @@ def main():
 def get_signatures_from(ogn_file, add_gpu, call, call_cpu, call_gpu, call_vars):
     db = get_db(ogn_file)
 
-    used = set()
     parameters = []
-    namespaces = ['inputs', 'state', 'outputs']
     signature = ''
     for key in db.keys():
-        keys = db[key].keys()
-        for namespace in namespaces:
-            if namespace in keys:
-                for var in sorted(db[key][namespace].keys()):
-                    is_array = 'type' in db[key][namespace][var].keys() and db[key][namespace][
-                        var]['type'].endswith('[]')
+        for namespace, raw_var, variable, ogn_type in get_namespace_var(db[key]):
+            is_array = ogn_type.endswith('[]')
+            var_type = get_var_type(namespace, ogn_type)
 
-                    assert 'type' in db[key][namespace][var].keys()
-                    var_type = get_var_type(namespace, db[key][namespace][var]['type'])
-
-                    parameters.append(get_parameter_statements(add_gpu, call, call_cpu, call_gpu,
-                                                               call_vars, namespace, used, var,
-                                                               var_type, is_array))
-                    used.add(var)
+            parameters.append(get_parameter_statements(add_gpu, call, call_cpu, call_gpu,
+                                                       call_vars, namespace, raw_var, variable,
+                                                       var_type, is_array))
 
         # parameters = sorted(parameters, key=lambda x: x[0])
         parameters = [item for sublist in parameters for item in sublist]
@@ -57,9 +48,25 @@ def get_signatures_from(ogn_file, add_gpu, call, call_cpu, call_gpu, call_vars):
     return signature
 
 
+def get_namespace_var(dictionary):
+    keys = dictionary.keys()
+    namespaces = ['inputs', 'state', 'outputs']
+    used = set()
+    for namespace in namespaces:
+        if namespace in keys:
+            for raw_var in sorted(dictionary[namespace].keys()):
+                d = dictionary[namespace][raw_var]
+                assert 'type' in d.keys()
+                variable = f'{namespace}{capitalize(raw_var)}' if raw_var in used else raw_var
+                ogn_type = d['type']
+                used.add(raw_var)
+                yield namespace, raw_var, variable, ogn_type
+
+
 def get_var_type(namespace, var_type):
     type_map = {
         'int': 'int',
+        'double': 'double',
         'float': 'float',
         'bool': 'bool',
         'float[3]': 'GfVec3f',
@@ -85,12 +92,11 @@ def get_var_type(namespace, var_type):
     return type_name
 
 
-def get_parameter_statements(add_gpu, call, call_cpu, call_gpu, call_vars, namespace, used, var,
-                             var_type, is_array):
+def get_parameter_statements(add_gpu, call, call_cpu, call_gpu, call_vars, namespace, raw_var,
+                             variable, var_type, is_array):
     is_array = False
 
     parameters = []
-    variable = f'{namespace}{capitalize(var)}' if var in used else var
     if call_vars:
         parameters.append(f'{namespace}:{variable}')
         if is_array:
@@ -102,12 +108,12 @@ def get_parameter_statements(add_gpu, call, call_cpu, call_gpu, call_vars, names
             suffix = '.gpu()'
         else:
             suffix = '()'
-        parameters.append(f'db.{namespace}.{var}{suffix}')
+        parameters.append(f'db.{namespace}.{raw_var}{suffix}')
         if is_array:
-            parameters.append(f'db.{namespace}.{var}.size()')
+            parameters.append(f'db.{namespace}.{raw_var}.size()')
     else:
         suffix = '_t_gpu' if add_gpu else '_t'
-        # parameters.append(f'{namespace}::{var}{suffix} {variable}')
+        # parameters.append(f'{namespace}::{raw_var}{suffix} {variable}')
         parameters.append(f'{var_type} {variable}')
         if is_array:
             parameters.append(f'size_t {variable}Count')
