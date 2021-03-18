@@ -10,14 +10,17 @@ parser.add_argument('-c', '--call', action='store_true', help='write the call')
 parser.add_argument('-cg', '--call-gpu', action='store_true', help='write the call with gpu')
 parser.add_argument('-cc', '--call-cpu', action='store_true', help='write the call with cpu')
 parser.add_argument('-cv', '--call-vars', action='store_true', help='write the call with vars')
-parser.add_argument('-cl', '--class', action='store_true', help='write the class')
+parser.add_argument('-cl', '--cls', action='store_true', help='write the class')
 args = parser.parse_args()
 
 
 def main():
     for ogn_file in args.ogn_files:
-        signature = get_signatures_from(ogn_file, args.gpu, args.call, args.call_cpu,
-                                        args.call_gpu, args.call_vars)
+        if args.cls:
+            signature = get_classes_from(ogn_file)
+        else:
+            signature = get_signatures_from(ogn_file, args.gpu, args.call, args.call_cpu,
+                                            args.call_gpu, args.call_vars)
         print(ogn_file)
         print(signature)
 
@@ -32,9 +35,10 @@ def get_signatures_from(ogn_file, add_gpu, call, call_cpu, call_gpu, call_vars):
             is_array = ogn_type.endswith('[]')
             var_type = get_var_type(namespace, ogn_type)
 
-            parameters.append(get_parameter_statements(add_gpu, call, call_cpu, call_gpu,
-                                                       call_vars, namespace, raw_var, variable,
-                                                       var_type, is_array))
+            parameters.append(get_parameter_statements(namespace, raw_var, variable,
+                                                       var_type, is_array, add_gpu, call,
+                                                       call_cpu, call_gpu,
+                                                       call_vars))
 
         # parameters = sorted(parameters, key=lambda x: x[0])
         parameters = [item for sublist in parameters for item in sublist]
@@ -45,6 +49,63 @@ def get_signatures_from(ogn_file, add_gpu, call, call_cpu, call_gpu, call_vars):
         postfix = ');\n'
         indent = ' ' * len(prefix)
         signature += prefix + f',\n{indent}'.join(parameters) + postfix
+    return signature
+
+
+def get_classes_from(ogn_file):
+    db = get_db(ogn_file)
+
+    signature = ''
+    for key in db.keys():
+        class_data = get_class_from(db[key], key)
+        signature += class_data
+    return signature
+
+
+def get_class_from(dictionary, key):
+    class_name = get_class_name(key)
+    signature = f'class {class_name}\n{{\npublic:\n'
+    signature += get_class_member_data(dictionary)
+    signature += get_class_constructor(dictionary, class_name)
+    signature += '};\n'
+    return signature
+
+
+def get_class_name(key):
+    return f'{capitalize(key)}Data'
+
+
+def get_class_member_data(dictionary):
+    parameters = []
+    for namespace, raw_var, variable, ogn_type in get_namespace_var(dictionary):
+        var_type = get_var_type(namespace, ogn_type)
+        parameters.append(get_parameter_statements(namespace, raw_var, variable, var_type))
+
+    parameters = [item for sublist in parameters for item in sublist]
+
+    indent = ' ' * 4
+    signature = indent + f';\n{indent}'.join(parameters) + ';\n\n'
+    return signature
+
+
+def get_class_constructor(dictionary, class_name):
+    parameters = []
+    initializations = []
+    for namespace, raw_var, variable, ogn_type in get_namespace_var(dictionary):
+        var_type = get_var_type(namespace, ogn_type)
+        parameters.append(get_parameter_statements(namespace, raw_var, variable, var_type))
+        initializations.append(f'{variable}({variable})')
+    parameters = [item for sublist in parameters for item in sublist]
+
+    prefix = f'    inline {class_name}('
+    postfix = ')\n'
+    indent = ' ' * len(prefix)
+    signature = prefix + f',\n{indent}'.join(parameters) + postfix
+
+    indent = ' ' * 8
+    prefix = f'{indent}:'
+    postfix = '{}\n'
+    signature += prefix + f',\n{indent}'.join(initializations) + postfix
     return signature
 
 
@@ -83,17 +144,23 @@ def get_var_type(namespace, var_type):
     assert var_type in type_map.keys()
 
     type_name = type_map[var_type]
+
+    is_const = namespace == 'inputs'
+
     if is_array:
-        array = 'const_array' if namespace == 'inputs' else 'array'
+        array = 'const_array' if is_const else 'array'
         type_name = f'{array}<{type_name}>&'
     else:
         type_name = f'{type_name}&'
 
+    if is_const:
+        type_name = f'const {type_name}'
+
     return type_name
 
 
-def get_parameter_statements(add_gpu, call, call_cpu, call_gpu, call_vars, namespace, raw_var,
-                             variable, var_type, is_array):
+def get_parameter_statements(namespace, raw_var, variable, var_type, is_array=False, add_gpu=False,
+                             call=False, call_cpu=False, call_gpu=False, call_vars=False):
     is_array = False
 
     parameters = []

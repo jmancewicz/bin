@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+class bcolors:
+    HEADER = '\033[95m'
+    OKBLUE = '\033[94m'
+    OKGREEN = '\033[92m'
+    WARNING = '\033[93m'
+    FAIL = '\033[91m'
+    ENDC = '\033[0m'
+    BOLD = '\033[1m'
+    UNDERLINE = '\033[4m'
+
+
+import re
+import sys
+
+# print sys.stdin.read().replace(sys.argv[1], sys.argv[2])
+text = sys.stdin.read()
+text = re.sub('(WARNING)', bcolors.WARNING + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(FAILE?D?)', bcolors.FAIL + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(ERROR)', bcolors.FAIL + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(Error)', bcolors.FAIL + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(error)', bcolors.FAIL + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(INFO)', bcolors.OKBLUE + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(DEBUG)', bcolors.OKGREEN + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('File "(.*)"', 'File "' + bcolors.HEADER + '\g<1>' + bcolors.ENDC + '"', text)
+text = re.sub('(CAFFE LOG)', bcolors.OKGREEN + '\g<1>' + bcolors.ENDC, text)
+text = re.sub('(ImportError)', bcolors.FAIL + '\g<1>' + bcolors.ENDC, text)
+
+print
+text
