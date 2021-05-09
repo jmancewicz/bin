@@ -50,8 +50,8 @@ class Project:
 
     def add_header(self):
         # self._print('set(CMAKE_CUDA_COMPILER /usr/local/cuda-10.2/bin/nvcc)')
-        self._print(
-            'set(CMAKE_CUDA_COMPILER /home/jmancewicz/packman-repo/chk/cuda/10.1.168-1-linux-x86_64/bin/nvcc)')
+        nvcc = self.get_nvcc()
+        self._print(f'set(CMAKE_CUDA_COMPILER {nvcc})')
         self._print('')
         self._print('cmake_minimum_required(VERSION 3.15)')
         self._print(f'project({self.project} CUDA CXX)')
@@ -60,7 +60,24 @@ class Project:
         self._print('set(CMAKE_CUDA_STANDARD 14)')
         self._print('')
 
-    def get_source_files(self):
+    def get_nvcc(self) -> str:
+        for dirname in ['_build', '/home/jmancewicz/packman-repo/chk/cuda']:
+            output = self.find_in_dir(dirname, 'nvcc')
+            if len(output[0]) > 0:
+                return output[0]
+        return 'nvcc'
+
+    @staticmethod
+    def find_in_dir(dirname, pattern):
+        process = subprocess.Popen(['find', dirname, '-follow', '-name', pattern],
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        stdout, stderr = process.communicate()
+        output = stdout.decode('utf-8').strip('\n').split('\n')
+        return output
+
+    @staticmethod
+    def get_source_files():
         process = subprocess.Popen(['git', 'ls-files'], stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE)
         stdout, stderr = process.communicate()
@@ -92,6 +109,8 @@ class Project:
     def add_include_dirs(self, include_dirs):
         paths = ['_build/kit_release/include',
                  '_build/kit_debug/include',
+                 '_build/target-deps/rtx_plugins/include',
+                 '_build/linux-x86_64/debug/kit/dev/include'
                  '_build/ogn/include',
                  '_build/target-deps',
                  '.',
@@ -104,7 +123,7 @@ class Project:
             if os.path.exists(path):
                 self._print(f'include_directories({path})')
 
-        process = subprocess.Popen(['find', '_build/target-deps', '-name', 'include', '-follow'],
+        process = subprocess.Popen(['find', '_build', '-name', 'include', '-follow'],
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE)
         stdout, stderr = process.communicate()
