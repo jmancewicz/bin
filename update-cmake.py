@@ -64,7 +64,7 @@ class Project:
         for dirname in ['_build', '/home/jmancewicz/packman-repo/chk/cuda']:
             output = self.find_in_dir(dirname, 'nvcc')
             if len(output[0]) > 0:
-                return output[0]
+                return os.path.join(os.getcwd(), output[0])
         return 'nvcc'
 
     @staticmethod

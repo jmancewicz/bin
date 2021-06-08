@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import os
 import re
+import subprocess
+
 import toml
 from termcolor import colored
 
@@ -17,18 +19,34 @@ def get_extension(extension):
 
 
 def get_extensions(extensions):
-    pfx = 'omni.anim'
-    dirs = get_all_extensions()
+    dirs = get_changed_extensions()
     output = set()
     for extension in extensions:
         print(extension)
         for directory in dirs:
-            output = output.union(re.findall(fr'({pfx}\.\w*{extension}\w*)', directory))
+            output = output.union(re.findall(fr'(.*\.\w*{extension}\w*)', directory))
     return list(output)
 
 
+def get_changed_extensions():
+    extension_pfx = 'omni.'
+    dirname = 'source/extensions'
+    dirs = os.listdir(dirname)
+    dirs = [d for d in dirs if d.startswith(extension_pfx)]
+
+    process = subprocess.Popen(['git', 'diff', '--name-only', 'origin/main'], cwd=dirname,
+                               stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+    stdout, stderr = process.communicate()
+    output = stdout.decode('utf-8').strip('\n').split('\n')
+
+    dirs = sorted(set([name.split('/')[2] for name in output]))
+
+    return dirs
+
+
 def get_all_extensions():
-    extension_pfx = 'omni.anim'
+    extension_pfx = 'omni.'
     dirs = os.listdir('source/extensions')
     dirs = [d for d in dirs if d.startswith(extension_pfx)]
     return dirs

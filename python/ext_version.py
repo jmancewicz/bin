@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-import datetime
 import argparse
-import subprocess
+import datetime
 import json
 import os
 import re
-import toml
+import subprocess
 import sys
+
+import toml
 from termcolor import colored
+
 from extension_utils import get_extensions, get_extension_file, get_changelog_file
 
 required_keys = ['authors', 'category', 'changelog', 'description', 'icon', 'keywords',
@@ -48,6 +50,8 @@ parser.add_argument('-e', '--edit', action='store_true', help='edit extension.to
 parser.add_argument('-z', '--zero-buffer', action='store_true', help='zero buffer dates in '
                                                                      'changelogs')
 parser.add_argument('-v', '--verify', action='store_true', help='verify the keys in extension.toml')
+parser.add_argument('-r', '--renamed-nodes', action='store_true', help='Use node name changes in '
+                                                                       'CHANGELOG.md')
 
 args = parser.parse_args()
 
@@ -59,7 +63,7 @@ def main():
     extensions = sorted(extensions)
     if args.bump:
         for extension in extensions:
-            version = bump_changelog(extension, args.bump)
+            version = bump_changelog(extension, args.bump, args.renamed_nodes)
             print('v', version)
             bump_extension(extension, version)
 
@@ -126,7 +130,7 @@ def list_extension(extension, ls, max_len):
             print(f'{lead}{colored(text, "green")}')
 
 
-def bump_changelog(extension, bump):
+def bump_changelog(extension, bump, renamed_nodes):
     file = get_changelog_file(extension)
     lines = read_lines(file)
     version = '101.0.0'
@@ -139,12 +143,46 @@ def bump_changelog(extension, bump):
             today = datetime.date.today()
             date_str = today.strftime("%Y-%m-%d")
             version = f'{major}.{minor}.{tiny}'
-            change = f'## [{version}] - {date_str}\n### Changed\n- TODO: add change\n\n'
+            change = f'## [{version}] - {date_str}\n### Changed\n'
+
+            if renamed_nodes:
+                change += f'{get_renamed_nodes(extension)}\n'
+            else:
+                change += '- TODO: add change\n\n'
+
             lines.insert(i, change)
             break
     write_lines(file, lines)
-    subprocess.call(['emacs', f'+{i + 3}', file])
+    if not renamed_nodes:
+        subprocess.call(['emacs', f'+{i + 3}', file])
     return version
+
+
+def get_renamed_nodes(extension):
+    dirname = os.path.join('source/extensions', extension)
+    process = subprocess.Popen(['git', 'diff', '-U0', 'origin/main', '*.ogn'], cwd=dirname,
+                               stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+    stdout, stderr = process.communicate()
+    output = stdout.decode('utf-8').strip('\n').split('\n')
+
+    changes = {}
+    current_key = ''
+    for line in output:
+        m = re.match(r'^-.*"(omni[.\w]+)"', line)
+        if m:
+            current_key = m.group(1)
+        m = re.match(r'^\+.*"(omni[.\w]+)"', line)
+        if m:
+            changes[current_key] = m.group(1)
+
+    change_list = ''
+    for key in sorted(changes.keys()):
+        change_list += f'- Rename {key} to {changes[key]}\n'
+
+    assert len(change_list) > 0
+
+    return change_list
 
 
 def buffer_changelog_dates(extension):
