@@ -106,11 +106,13 @@ def assign_to_me(key):
         return
     assignee = {"fields": {"assignee": {"accountId": account_id}}}
     assignee_url = f"https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}"
-    response = requests.put(assignee_url, headers=HEADER, json=assignee)
-    print(response)
-    data = response.json()
-    print_json('ASSIGN', data)
-
+    # response = requests.put(assignee_url, headers=HEADER, json=assignee)
+    response = requests.put(assignee_url, headers=HEADER, data=json.dumps(assignee))
+    try:
+        data = response.json()
+        print_json('ASSIGN', data)
+    except Exception as e:
+        pass
 
 def __create__(issue_type, summary, description):
     # "customfield_16630": "Product Area is required."
@@ -132,18 +134,16 @@ def __create__(issue_type, summary, description):
         }
     }
 
-    print_json('CREATE', data)
-
     # print_json('CREATE', data)
-    # r = requests.post('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/',
-    #                   headers=HEADER,
-    #                   data=json.dumps(data))
-    # data = r.json()
-    data = {
-        "id": "922019",
-        "key": "OM-32843",
-        "self": "https://nvidia-omniverse.atlassian.net/rest/api/2/issue/922019"
-    }
+    r = requests.post('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/',
+                      headers=HEADER,
+                      data=json.dumps(data))
+    data = r.json()
+    # data = {
+    #     "id": "922019",
+    #     "key": "OM-32843",
+    #     "self": "https://nvidia-omniverse.atlassian.net/rest/api/2/issue/922019"
+    # }
 
     print_json('CREATE', data)
 
@@ -222,7 +222,7 @@ def get_transition_id(key, status):
         f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions?expand=transitions.fields',
         headers=HEADER)
     data = r.json()
-    print_json('PUT', data)
+    # print_json('PUT', data)
 
     to_status = STATUS_MAP[status]
     for transition in data['transitions']:
@@ -292,7 +292,7 @@ def __delete__(key):
                         headers=HEADER)
     data = r.json()
 
-    print_json('EDIT META', data)
+    print_json('DELETE', data)
 
 
 def main():
