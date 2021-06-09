@@ -4,8 +4,9 @@ import argparse
 import json
 import subprocess
 import sys
-from termcolor import colored
+
 import requests
+from termcolor import colored
 
 API_TOKEN = 'wesKnLHOkbSkqOoIxYVrCB77'
 EMAIL = 'jmancewicz@nvidia.com'
@@ -19,14 +20,39 @@ HEADER = {'Authorization': f'Basic {AUTH}', 'Content-Type': 'application/json'}
 
 PROJECT_KEY = "OM"
 
+STATUS_MAP = {
+    'backlog': 'Backlog',
+    'to-do': 'To Do',
+    'in-progress': 'In Progress',
+    'dev-input': 'Dev Input',
+    'qa-input': 'QA Input',
+    'verify-to-close': 'Verify To Close',
+}
+
+MY_EMAIL = 'jmancewicz@nvidia.com'
+
+
+def print_json(name, data):
+    print('#' * 100)
+    print('#' * 100)
+    print(f'# {name}')
+    print('#' * 100)
+    print('#' * 100)
+    print(json.dumps(data, indent=2, sort_keys=True))
+
 
 def get_issue_types():
     r = requests.get('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/createmeta',
                      headers=HEADER)
     data = r.json()
+    # print_json('CREATE', data)
+
     for project in data['projects']:
         if project['key'] == PROJECT_KEY:
-            return [issue_type['name'] for issue_type in project['issuetypes']]
+            # for i in project['issuetypes']:
+            #     print_json(i['name'], i)
+            return dict([(issue_type['name'].lower().replace(' ', '-'), issue_type['name']) for
+                         issue_type in project['issuetypes']])
 
     return None
 
@@ -35,18 +61,21 @@ IN_CREATE = sys.argv[1] == 'create'
 IN_EDIT = sys.argv[1] == 'edit'
 
 parser = argparse.ArgumentParser(description='interface with jira')
-ACTION_CHOICES = ['create', 'list', 'show', 'edit', 'dump']
+ACTION_CHOICES = ['create', 'list', 'show', 'edit', 'dump', 'delete']
 parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=ACTION_CHOICES)
 
 ISSUE_TYPES = get_issue_types()
-parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=ISSUE_TYPES,
+print(ISSUE_TYPES)
+parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=ISSUE_TYPES.keys(),
                     required=IN_CREATE)
 
 parser.add_argument('-k', '--key', type=str, nargs='?', required=IN_EDIT)
-parser.add_argument('-t', '--status', type=str, nargs='?')
+parser.add_argument('-t', '--status', type=str, nargs='?', choices=STATUS_MAP.keys())
 parser.add_argument('-m', '--comment', type=str, nargs='?')
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?', required=IN_CREATE)
+parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
+
 args = parser.parse_args()
 
 
@@ -58,7 +87,35 @@ def __get_my_issues__():
     return data['issues']
 
 
+def get_account_id(key):
+    print("-----------getting the assigne ID")
+    user_id_q = f"https://nvidia-omniverse.atlassian.net/rest/api/2/user/assignable/search?issueKey={key}"
+    response = requests.get(user_id_q, headers=HEADER)
+    data = response.json()
+    # print_json('USER', data)
+    for user in data:
+        if user['emailAddress'] == MY_EMAIL:
+            return user['accountId']
+    return None
+
+
+def assign_to_me(key):
+    print("updating the assignee")
+    account_id = get_account_id(key)
+    if account_id is None:
+        return
+    assignee = {"fields": {"assignee": {"accountId": account_id}}}
+    assignee_url = f"https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}"
+    response = requests.put(assignee_url, headers=HEADER, json=assignee)
+    print(response)
+    data = response.json()
+    print_json('ASSIGN', data)
+
+
 def __create__(issue_type, summary, description):
+    # "customfield_16630": "Product Area is required."
+    product_area_name = "Animation"
+    product_area_id = 17785
     data = {
         "fields": {
             "project": {
@@ -67,19 +124,36 @@ def __create__(issue_type, summary, description):
             "summary": summary,
             "description": description,
             "issuetype": {
-                "name": issue_type
+                "name": ISSUE_TYPES[issue_type]
+            },
+            "customfield_16630": {
+                "value": product_area_name
             }
         }
     }
 
-    print(data)
+    print_json('CREATE', data)
+
+    # print_json('CREATE', data)
     # r = requests.post('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/',
-    #                   data=data,
-    #                   headers=HEADER)
+    #                   headers=HEADER,
+    #                   data=json.dumps(data))
     # data = r.json()
+    data = {
+        "id": "922019",
+        "key": "OM-32843",
+        "self": "https://nvidia-omniverse.atlassian.net/rest/api/2/issue/922019"
+    }
+
+    print_json('CREATE', data)
+
+    if 'key' in data.keys():
+        print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{data["key"]}', 'cyan'))
+        key = data['key']
+        assign_to_me(key)
 
 
-def list_issues(issues):
+def list_issues(issues, all):
     issues_list = []
     for issue in issues:
         f = issue['fields']
@@ -114,8 +188,8 @@ def list_issues(issues):
         line = line.rstrip(' ')
 
         color = get_issue_color(issue)
-
-        print(colored(line, color))
+        if all or 'Close' not in issue['status']:
+            print(colored(line, color))
 
 
 def get_issue_color(issue):
@@ -131,29 +205,105 @@ def get_issue_color(issue):
     return color
 
 
-def __list__():
+def __list__(all):
     issues = __get_my_issues__()
-    list_issues(issues)
+    list_issues(issues, all)
 
 
 def __dump__():
     issues = __get_my_issues__()
-    print(json.dumps(issues, indent=4, sort_keys=True))
+    print_json('DUMP', issues)
+
+
+def get_transition_id(key, status):
+    assert status in STATUS_MAP.keys()
+
+    r = requests.get(
+        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions?expand=transitions.fields',
+        headers=HEADER)
+    data = r.json()
+    print_json('PUT', data)
+
+    to_status = STATUS_MAP[status]
+    for transition in data['transitions']:
+        if transition['name'] == to_status:
+            return transition['id']
+    raise Exception(f'transition {to_status} not found')
 
 
 def __edit__(key, status, comment):
     issues = __get_my_issues__()
-    print(json.dumps(issues, indent=4, sort_keys=True))
+    # print_json('EDIT', issues)
+
+    r = requests.get(
+        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/OM-32646/editmeta',
+        headers=HEADER)
+    data = r.json()
+
+    print_json('EDIT META', data)
+
+    data = {
+    }
+
+    if status is not None:
+        transition_id = get_transition_id(key, status)
+        data['transition'] = {'id': transition_id}
+
+    if comment is not None:
+        data["update"] = {
+            "comment": [
+                {
+                    "add": {
+                        # "body": {
+                        "type": "doc",
+                        "version": 1,
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "content": [
+                                    {
+                                        "text": "Bug has been fixed",
+                                        "type": "text"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                    # }
+                }
+            ]
+        }
+
+        print_json('DATA', data)
+
+    r = requests.put(
+        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+        headers=HEADER,
+        data=json.dumps(data))
+    data = r.json()
+    print_json('PUT', data)
+
+
+def __delete__(key):
+    issues = __get_my_issues__()
+    # print_json('EDIT', issues)
+
+    r = requests.delete(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+                        headers=HEADER)
+    data = r.json()
+
+    print_json('EDIT META', data)
 
 
 def main():
-    pass
     if args.action[0] == 'create':
         __create__(args.issue_type, args.summary, args.description)
     if args.action[0] == 'edit':
         __edit__(args.key, args.status, args.comment)
+    if args.action[0] == 'delete':
+        __delete__(args.key)
     if args.action[0] == 'list':
-        __list__()
+        __list__(args.all)
     if args.action[0] == 'dump':
         __dump__()
 
