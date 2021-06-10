@@ -65,7 +65,6 @@ ACTION_CHOICES = ['create', 'list', 'show', 'edit', 'dump', 'delete']
 parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=ACTION_CHOICES)
 
 ISSUE_TYPES = get_issue_types()
-print(ISSUE_TYPES)
 parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=ISSUE_TYPES.keys(),
                     required=IN_CREATE)
 
@@ -88,7 +87,6 @@ def __get_my_issues__():
 
 
 def get_account_id(key):
-    print("-----------getting the assigne ID")
     user_id_q = f"https://nvidia-omniverse.atlassian.net/rest/api/2/user/assignable/search?issueKey={key}"
     response = requests.get(user_id_q, headers=HEADER)
     data = response.json()
@@ -100,13 +98,12 @@ def get_account_id(key):
 
 
 def assign_to_me(key):
-    print("updating the assignee")
+    print(f"Updating the assignee to {MY_EMAIL}")
     account_id = get_account_id(key)
     if account_id is None:
         return
     assignee = {"fields": {"assignee": {"accountId": account_id}}}
     assignee_url = f"https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}"
-    # response = requests.put(assignee_url, headers=HEADER, json=assignee)
     response = requests.put(assignee_url, headers=HEADER, data=json.dumps(assignee))
     try:
         data = response.json()
@@ -159,16 +156,18 @@ def list_issues(issues, all):
         f = issue['fields']
         issues_list.append(
             {
+                'key': issue['key'],
                 'summary': f['summary'],
                 'creator': f['creator']['displayName'],
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
                 # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
                 'status': f['status']['name'],
-                'key': issue['key'],
                 'url': f"https://nvidia-omniverse.atlassian.net/browse/{issue['key']}"
             }
         )
+
+    issues_list = [issue for issue in issues_list if all or 'Close' not in issue['status']]
 
     lengths = dict()
     for issue in issues_list:
@@ -188,8 +187,7 @@ def list_issues(issues, all):
         line = line.rstrip(' ')
 
         color = get_issue_color(issue)
-        if all or 'Close' not in issue['status']:
-            print(colored(line, color))
+        print(colored(line, color))
 
 
 def get_issue_color(issue):
