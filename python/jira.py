@@ -29,8 +29,6 @@ STATUS_MAP = {
     'verify-to-close': 'Verify To Close',
 }
 
-MY_EMAIL = 'jmancewicz@nvidia.com'
-
 
 def print_json(name, data):
     print('#' * 100)
@@ -92,13 +90,13 @@ def get_account_id(key):
     data = response.json()
     # print_json('USER', data)
     for user in data:
-        if user['emailAddress'] == MY_EMAIL:
+        if user['emailAddress'] == EMAIL:
             return user['accountId']
     return None
 
 
 def assign_to_me(key):
-    print(f"Updating the assignee to {MY_EMAIL}")
+    print(f"Updating the assignee to {EMAIL}")
     account_id = get_account_id(key)
     if account_id is None:
         return
