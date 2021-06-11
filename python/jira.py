@@ -275,13 +275,42 @@ def get_keys(keys):
     return keys
 
 
+def commenter(comments):
+    for comment in comments:
+        yield comment['author'], comment['body'], comment['created'], comment['key']
+
+
+def print_comments(comments):
+    for author, body, created, key in commenter(comments):
+        print(f'{key} {author} {created} {"#" * 20}')
+        print(colored(body, 'yellow'))
+        print()
+
+
 def __show__(keys):
     for key in keys:
         print(key)
-        r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/comment',
-                          headers=HEADER)
+        r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+                         headers=HEADER)
         data = r.json()
-        print_json('COMMENT', data)
+        comments = data['fields']['comment']['comments']
+        print_json('comments', comments)
+        table = []
+        for comment in comments:
+            author = comment['author']['displayName']
+            body = comment['body']
+            created = comment['created']
+            table.append(
+                {
+                    "author": author,
+                    "body": body,
+                    "created": created,
+                    "key": key,
+                }
+            )
+
+        print_comments(table)
+        # print_json('COMMENT', data)
         print_link(key)
 
 
