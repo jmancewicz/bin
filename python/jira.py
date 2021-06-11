@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 
@@ -56,24 +57,28 @@ def get_issue_types():
 
 
 IN_CREATE = sys.argv[1] == 'create'
-IN_EDIT = sys.argv[1] == 'edit'
+IN_COMMENT = sys.argv[1] == 'comment'
 
 parser = argparse.ArgumentParser(description='interface with jira')
-ACTION_CHOICES = ['create', 'list', 'show', 'edit', 'dump', 'delete']
+ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'comment', 'show']
 parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=ACTION_CHOICES)
 
 ISSUE_TYPES = get_issue_types()
 parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=ISSUE_TYPES.keys(),
                     required=IN_CREATE)
 
-parser.add_argument('-k', '--key', type=str, nargs='?', required=IN_EDIT)
+parser.add_argument('-k', '--keys', type=str, nargs='?')
 parser.add_argument('-t', '--status', type=str, nargs='?', choices=STATUS_MAP.keys())
-parser.add_argument('-m', '--comment', type=str, nargs='?')
+parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
 
 args = parser.parse_args()
+
+
+def print_link(key):
+    print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{key}', 'cyan'))
 
 
 def __get_my_issues__():
@@ -109,6 +114,7 @@ def assign_to_me(key):
     except Exception as e:
         pass
 
+
 def __create__(issue_type, summary, description):
     # "customfield_16630": "Product Area is required."
     product_area_name = "Animation"
@@ -143,8 +149,8 @@ def __create__(issue_type, summary, description):
     print_json('CREATE', data)
 
     if 'key' in data.keys():
-        print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{data["key"]}', 'cyan'))
         key = data['key']
+        print_link(key)
         assign_to_me(key)
 
 
@@ -167,24 +173,26 @@ def list_issues(issues, all):
 
     issues_list = [issue for issue in issues_list if all or 'Close' not in issue['status']]
 
+    print_table(issues_list, get_issue_color)
+
+
+def print_table(items_list, color_func=None):
     lengths = dict()
-    for issue in issues_list:
-        for key in issue:
+    for item in items_list:
+        for key in item:
             if key not in lengths:
                 lengths[key] = []
-            lengths[key].append(len(issue[key]))
-
+            lengths[key].append(len(item[key]))
     lengths = dict([(key, max(lengths[key])) for key in lengths.keys()])
-
-    for issue in issues_list:
+    for item in items_list:
         line = []
-        for key in issue.keys():
-            length = len(issue[key])
-            line.append(f'{issue[key]}{" " * (lengths[key] - length)}')
+        for key in item.keys():
+            length = len(item[key])
+            line.append(f'{item[key]}{" " * (lengths[key] - length)}')
         line = ' | '.join(line)
         line = line.rstrip(' ')
 
-        color = get_issue_color(issue)
+        color = color_func(item) if color_func is not None else 'white'
         print(colored(line, color))
 
 
@@ -227,81 +235,70 @@ def get_transition_id(key, status):
     raise Exception(f'transition {to_status} not found')
 
 
-def __edit__(key, status, comment):
-    issues = __get_my_issues__()
-    # print_json('EDIT', issues)
+def __delete__(keys):
+    for key in keys:
+        r = requests.delete(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+                            headers=HEADER)
+        data = r.json()
 
-    r = requests.get(
-        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/OM-32646/editmeta',
-        headers=HEADER)
-    data = r.json()
+        print_json('DELETE', data)
 
-    print_json('EDIT META', data)
 
+def get_keys_from_branch():
+    command = 'git rev-parse --abbrev-ref HEAD 2> /dev/null'
+    ret = subprocess.run(command, stdout=subprocess.PIPE, shell=True)
+    text = ret.stdout.strip(b'\n')
+    text = text.decode("utf-8")
+    m = re.findall(fr'({PROJECT_KEY}-\d+)', text)
+    return m
+
+
+def __comment__(keys, comment):
     data = {
+        "body": comment
     }
 
-    if status is not None:
-        transition_id = get_transition_id(key, status)
-        data['transition'] = {'id': transition_id}
-
-    if comment is not None:
-        data["update"] = {
-            "comment": [
-                {
-                    "add": {
-                        # "body": {
-                        "type": "doc",
-                        "version": 1,
-                        "content": [
-                            {
-                                "type": "paragraph",
-                                "content": [
-                                    {
-                                        "text": "Bug has been fixed",
-                                        "type": "text"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                    # }
-                }
-            ]
-        }
-
-        print_json('DATA', data)
-
-    r = requests.put(
-        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-        headers=HEADER,
-        data=json.dumps(data))
-    data = r.json()
-    print_json('PUT', data)
+    for key in keys:
+        r = requests.post(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/comment',
+                          headers=HEADER,
+                          data=json.dumps(data))
+        # data = r.json()
+        # print_json('COMMENT', data)
+        print_link(key)
 
 
-def __delete__(key):
-    issues = __get_my_issues__()
-    # print_json('EDIT', issues)
+def get_keys(keys):
+    if keys is None:
+        keys = get_keys_from_branch()
+    else:
+        keys = re.findall(fr'({PROJECT_KEY}-\d+)', keys)
+    return keys
 
-    r = requests.delete(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-                        headers=HEADER)
-    data = r.json()
 
-    print_json('DELETE', data)
+def __show__(keys):
+    for key in keys:
+        print(key)
+        r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/comment',
+                          headers=HEADER)
+        data = r.json()
+        print_json('COMMENT', data)
+        print_link(key)
 
 
 def main():
+    keys = get_keys(args.keys)
     if args.action[0] == 'create':
         __create__(args.issue_type, args.summary, args.description)
-    if args.action[0] == 'edit':
-        __edit__(args.key, args.status, args.comment)
     if args.action[0] == 'delete':
-        __delete__(args.key)
+        __delete__(keys)
+    if args.action[0] == 'comment':
+        __comment__(keys, args.comment)
     if args.action[0] == 'list':
         __list__(args.all)
     if args.action[0] == 'dump':
         __dump__()
+    if args.action[0] == 'show':
+        __show__(keys)
 
 
 main()
