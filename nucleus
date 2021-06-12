@@ -1,0 +1,10 @@
+#!/bin/bash
+
+set -e
+
+SCRIPT_DIR=$(dirname ${BASH_SOURCE})
+cd "$SCRIPT_DIR"
+
+kit=/home/jmancewicz/dev/animation-tools/_build/linux-x86_64/release/kit/kit
+script='python/nucleus.py '"$@"
+exec "$kit" --empty --enable omni.kit.registry.nucleus --exec "$script"
