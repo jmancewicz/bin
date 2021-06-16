@@ -79,7 +79,7 @@ class argList(list):
         """Check if <other> is a substring of exactly one element of <self>"""
         num = 0
         for item in self:
-            if other in item:
+            if item.startswith(other):
                 num += 1
             if num > 1:
                 return False
@@ -88,7 +88,7 @@ class argList(list):
     def find(self, other):
         """Return the first element of <self> in which <other> can be found"""
         for item in self:
-            if other in item:
+            if item.startswith(other):
                 return item
 
 
@@ -110,17 +110,22 @@ parser.add_argument('-a', '--all', action='store_true', help='list closed issues
 
 args = parser.parse_args()
 
-
 if args.action:
     args.action = [argList(ACTION_CHOICES).find(args.action[0])]
+    # print(args.action)
+
 if args.issue_type:
     args.issue_type = argList(ISSUE_TYPES.keys()).find(args.issue_type)
+    # print(args.issue_type)
+
 if args.status:
     args.status = argList(STATUS_MAP.keys()).find(args.status)
+    # print(args.status)
+
 if args.priority:
     args.priority = argList(PRIORITY_MAP.keys()).find(args.priority)
+    # print(args.priority)
 
-print(args.action)
 
 def print_link(key):
     print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{key}', 'cyan'))
@@ -323,14 +328,9 @@ def __priority__(keys, priority):
     }
 
     for key in keys:
-        # r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-        #                  headers=HEADER)
-
         r = requests.put(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
                          headers=HEADER,
                          data=json.dumps(data))
-        # r_data = r.json()
-        # print_json('COMMENT', r_data)
         print_link(key)
 
 
