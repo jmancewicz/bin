@@ -40,6 +40,18 @@ def print_json(name, data):
     print(json.dumps(data, indent=2, sort_keys=True))
 
 
+def get_priorities():
+    r = requests.get('https://nvidia-omniverse.atlassian.net/rest/api/2/priority', headers=HEADER)
+    data = r.json()
+    priorities = dict((d['name'].lower().replace('*', '').
+                       replace(' - ', '-').replace(' ', '-'), d['id']) for d in
+                      data)
+    return priorities
+
+
+PRIORITY_MAP = get_priorities()
+
+
 def get_issue_types():
     r = requests.get('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/createmeta',
                      headers=HEADER)
@@ -59,16 +71,38 @@ def get_issue_types():
 IN_CREATE = sys.argv[1] == 'create'
 IN_COMMENT = sys.argv[1] == 'comment'
 
+
+class argList(list):
+    """ Allow partial matches"""
+
+    def __contains__(self, other):
+        """Check if <other> is a substring of exactly one element of <self>"""
+        num = 0
+        for item in self:
+            if other in item:
+                num += 1
+            if num > 1:
+                return False
+        return num == 1
+
+    def find(self, other):
+        """Return the first element of <self> in which <other> can be found"""
+        for item in self:
+            if other in item:
+                return item
+
+
 parser = argparse.ArgumentParser(description='interface with jira')
-ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'comment', 'show']
-parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=ACTION_CHOICES)
+ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'update', 'show']
+parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=argList(ACTION_CHOICES))
 
 ISSUE_TYPES = get_issue_types()
-parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=ISSUE_TYPES.keys(),
+parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=argList(ISSUE_TYPES.keys()),
                     required=IN_CREATE)
 
 parser.add_argument('-k', '--keys', type=str, nargs='?')
-parser.add_argument('-t', '--status', type=str, nargs='?', choices=STATUS_MAP.keys())
+parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_MAP.keys()))
+parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?', required=IN_CREATE)
@@ -76,6 +110,17 @@ parser.add_argument('-a', '--all', action='store_true', help='list closed issues
 
 args = parser.parse_args()
 
+
+if args.action:
+    args.action = [argList(ACTION_CHOICES).find(args.action[0])]
+if args.issue_type:
+    args.issue_type = argList(ISSUE_TYPES.keys()).find(args.issue_type)
+if args.status:
+    args.status = argList(STATUS_MAP.keys()).find(args.status)
+if args.priority:
+    args.priority = argList(PRIORITY_MAP.keys()).find(args.priority)
+
+print(args.action)
 
 def print_link(key):
     print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{key}', 'cyan'))
@@ -267,6 +312,28 @@ def __comment__(keys, comment):
         print_link(key)
 
 
+def __priority__(keys, priority):
+    priority_id = PRIORITY_MAP[priority]
+    data = {
+        "fields": {
+            "priority": {
+                "id": priority_id
+            }
+        }
+    }
+
+    for key in keys:
+        # r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+        #                  headers=HEADER)
+
+        r = requests.put(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
+                         headers=HEADER,
+                         data=json.dumps(data))
+        # r_data = r.json()
+        # print_json('COMMENT', r_data)
+        print_link(key)
+
+
 def get_keys(keys):
     if keys is None:
         keys = get_keys_from_branch()
@@ -289,7 +356,6 @@ def print_comments(comments):
 
 def __show__(keys):
     for key in keys:
-        print(key)
         r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
                          headers=HEADER)
         data = r.json()
@@ -320,8 +386,11 @@ def main():
         __create__(args.issue_type, args.summary, args.description)
     if args.action[0] == 'delete':
         __delete__(keys)
-    if args.action[0] == 'comment':
-        __comment__(keys, args.comment)
+    if args.action[0] == 'update':
+        if args.comment:
+            __comment__(keys, args.comment)
+        if args.priority:
+            __priority__(keys, args.priority)
     if args.action[0] == 'list':
         __list__(args.all)
     if args.action[0] == 'dump':

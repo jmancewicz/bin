@@ -1,5 +1,6 @@
 import argparse
 import datetime
+import json
 import re
 from os import listdir
 from os.path import isdir, join
@@ -133,7 +134,21 @@ def limit_to_this_repo(table):
     return limited
 
 
-def print_extension(show_other_devs, all_versions, every_extension):
+def print_extension(table, show_other_devs, all_versions, every_extension):
+    table = remove_emails(table)
+    if not every_extension:
+        table = limit_to_this_repo(table)
+    if not all_versions:
+        table = limit_versions(table)
+    if not show_other_devs:
+        table = limit_to_mine(table)
+    table = sort_table(table)
+    for i, row in enumerate(table):
+        table[i]['version'] = str_version(row['version'])
+    print_table(table)
+
+
+def print_remote_extension(show_other_devs, all_versions, every_extension):
     manager = omni.kit.app.get_app().get_extension_manager()
     manager.sync_registry()
     table = []
@@ -156,17 +171,34 @@ def print_extension(show_other_devs, all_versions, every_extension):
                 'authors': authors,
             }
         )
-    table = remove_emails(table)
-    if not every_extension:
-        table = limit_to_this_repo(table)
-    if not all_versions:
-        table = limit_versions(table)
-    if not show_other_devs:
-        table = limit_to_mine(table)
-    table = sort_table(table)
-    for i, row in enumerate(table):
-        table[i]['version'] = str_version(row['version'])
-    print_table(table)
+    print_extension(table, show_other_devs, all_versions, every_extension)
+
+
+def print_local_extension(show_other_devs, all_versions, every_extension):
+    import glob
+    import toml
+    path = '/home/jmancewicz/dev/animation-tools/source/extensions/**/extension.toml'
+    table = []
+    for file in glob.iglob(path, recursive=True):
+        data = toml.load(file)
+        # print(json.dumps(data, indent=2, sort_keys=True))
+        name = [i['name'] for i in data['python']['module'] if '.tests' not in i['name']]
+        name = name[0]
+        platform = 'unknown'
+        version = [int(x) for x in data['package']['version'].split('.')]
+        authors = ' ' .join(data['package']['authors']) if 'authors' in data['package'] else \
+            'unknown'
+        date_str = '--/--/--'
+        table.append(
+            {
+                'name': name,
+                'version': version,
+                'platform': platform,
+                'date': date_str,
+                'authors': authors,
+            }
+        )
+    print_extension(table, show_other_devs, all_versions, every_extension)
 
 
 import sys
@@ -183,7 +215,9 @@ args = parser.parse_args()
 
 
 def main():
-    print_extension(args.show_other_devs, args.all_versions, args.every_extension)
+    print_remote_extension(args.show_other_devs, args.all_versions, args.every_extension)
+    print('#' * 40)
+    print_local_extension(args.show_other_devs, args.all_versions, args.every_extension)
 
 
 main()
