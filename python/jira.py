@@ -93,7 +93,7 @@ class argList(list):
 
 
 parser = argparse.ArgumentParser(description='interface with jira')
-ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'update', 'show']
+ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'update']
 parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=argList(ACTION_CHOICES))
 
 ISSUE_TYPES = get_issue_types()
@@ -107,6 +107,7 @@ parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
+parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
 
 args = parser.parse_args()
 
@@ -151,7 +152,7 @@ def get_account_id(key):
 
 
 def assign_to_me(key):
-    print(f"Updating the assignee to {EMAIL}")
+    print(f"Updating the assignee to {EMAIL} for {key}")
     account_id = get_account_id(key)
     if account_id is None:
         return
@@ -163,6 +164,11 @@ def assign_to_me(key):
         print_json('ASSIGN', data)
     except Exception as e:
         pass
+
+
+def __assign_to_me__(keys):
+    for key in keys:
+        assign_to_me(key)
 
 
 def __create__(issue_type, summary, description):
@@ -314,6 +320,7 @@ def __comment__(keys, comment):
                           data=json.dumps(data))
         # data = r.json()
         # print_json('COMMENT', data)
+        print(f"Adding comment {comment} for {key}")
         print_link(key)
 
 
@@ -331,6 +338,41 @@ def __priority__(keys, priority):
         r = requests.put(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
                          headers=HEADER,
                          data=json.dumps(data))
+        print(f"Setting priority {priority} for {key}")
+        print_link(key)
+
+
+def get_transitions(key):
+    r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions',
+                     headers=HEADER)
+    data = r.json()
+
+    transitions = dict((d['name'].lower().replace('*', '').
+                        replace(' - ', '-').replace(' ', '-'), d['id']) for d in
+                       data['transitions'])
+    return transitions
+
+
+def __status__(keys, status):
+    for key in keys:
+        transitions = get_transitions(keys[0])
+        if status not in transitions.keys():
+            print(f'{status} not in {list(transitions.keys())} for {key}')
+            continue
+
+        transition_id = transitions[status]
+
+        data = {
+            "transition": {
+                "id": transition_id
+            }
+        }
+
+        requests.post(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue'
+                      f'/{key}/transitions',
+                      headers=HEADER,
+                      data=json.dumps(data))
+        print(f"Setting status {status} for {key}")
         print_link(key)
 
 
@@ -391,6 +433,10 @@ def main():
             __comment__(keys, args.comment)
         if args.priority:
             __priority__(keys, args.priority)
+        if args.status:
+            __status__(keys, args.status)
+        if args.assign_to_me:
+            __assign_to_me__(keys)
     if args.action[0] == 'list':
         __list__(args.all)
     if args.action[0] == 'dump':
