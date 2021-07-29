@@ -10,7 +10,7 @@ import sys
 import toml
 from termcolor import colored
 
-from extension_utils import get_extensions, get_extension_file, get_changelog_file
+from extension_utils import get_extension_file, get_changelog_file
 
 required_keys = ['authors', 'category', 'changelog', 'description', 'icon', 'keywords',
                  'preview_image', 'readme', 'repository', 'title', 'version']
@@ -50,20 +50,25 @@ parser.add_argument('-e', '--edit', action='store_true', help='edit extension.to
 parser.add_argument('-z', '--zero-buffer', action='store_true', help='zero buffer dates in '
                                                                      'changelogs')
 parser.add_argument('-v', '--verify', action='store_true', help='verify the keys in extension.toml')
-parser.add_argument('-r', '--renamed-nodes', action='store_true', help='Use node name changes in '
-                                                                       'CHANGELOG.md')
+
+# parser.add_argument('-a', '--added', type=str, help='What was added', action='append')
+# parser.add_argument('-c', '--changed', type=str, help='What was changed', action='append')
+# parser.add_argument('-f', '--fixed', type=str, help='What was fixed', action='append')
+parser.add_argument('-a', '--added', type=str, help='What was added', nargs='*')
+parser.add_argument('-c', '--changed', type=str, help='What was changed', nargs='*')
+parser.add_argument('-f', '--fixed', type=str, help='What was fixed', nargs='*')
 
 args = parser.parse_args()
 
 
 def main():
-    extensions = get_extensions(args.extensions)
-    print('e', args.extensions)
-    print('e', extensions)
+    # extensions = get_extensions(args.extensions)
+    extensions = args.extensions
+
     extensions = sorted(extensions)
     if args.bump:
         for extension in extensions:
-            version = bump_changelog(extension, args.bump, args.renamed_nodes)
+            version = bump_changelog(extension, args.bump, args.added, args.changed, args.fixed)
             print('v', version)
             bump_extension(extension, version)
 
@@ -130,10 +135,20 @@ def list_extension(extension, ls, max_len):
             print(f'{lead}{colored(text, "green")}')
 
 
-def bump_changelog(extension, bump, renamed_nodes):
+def bump_changelog(extension, bump, added, changed, fixed):
+    def add_comments(item_type, items):
+        change = ''
+        if items:
+            change += f'### {item_type}\n'
+            for item in items:
+                change += f'- {item}\n'
+            change += '\n'
+        return change
+
     file = get_changelog_file(extension)
     lines = read_lines(file)
     version = '101.0.0'
+    comments = ''
     i = 0
     for i, line in enumerate(lines):
         m = re.match(r'^#+\s+\[(\d+)\.(\d+)\.(\d+)]\s+-\s+\d{4}-\d{2}-\d{2}', line)
@@ -143,17 +158,19 @@ def bump_changelog(extension, bump, renamed_nodes):
             today = datetime.date.today()
             date_str = today.strftime("%Y-%m-%d")
             version = f'{major}.{minor}.{tiny}'
-            change = f'## [{version}] - {date_str}\n### Changed\n'
+            version_text = f'## [{version}] - {date_str}\n'
 
-            if renamed_nodes:
-                change += f'{get_renamed_nodes(extension)}\n'
-            else:
-                change += '- TODO: add change\n\n'
+            comments += add_comments('Added', added)
+            comments += add_comments('Changed', changed)
+            comments += add_comments('Fixed', fixed)
 
-            lines.insert(i, change)
+            if len(comments) == 0:
+                comments += '### Changed\n- TODO: add change\n\n'
+
+            lines.insert(i, version_text + comments)
             break
     write_lines(file, lines)
-    if not renamed_nodes:
+    if len(comments) == 0:
         subprocess.call(['emacs', f'+{i + 3}', file])
     return version
 
