@@ -1,22 +1,21 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 import os
 
 import sys
-import commands
+import subprocess
 
-pwd = os.environ['PWD']
+pwd = os.getcwd()
 remote_host = 'damien'
 
 for local_file in sys.argv[1:]:
 
-    if local_file[0] is not '/':
+    if not local_file.startswith('/'):
         local_file = pwd + '/' + local_file
 
     remote_file = local_file
     # remote_file = remote_file.replace('/Users/', '/home/')
 
-    command = 'rsync -azv -e ssh %s:"%s" "%s"' % (remote_host, remote_file, local_file)
-    command = 'rsync -azv %s:"%s" "%s"' % (remote_host, remote_file, local_file)
-    print command
-    print commands.getoutput(command)
+    command = f'rsync -avz --delete {remote_host}:"{remote_file}" "{local_file}"'
+    print(command)
+    subprocess.run(command, shell=True)

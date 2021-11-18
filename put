@@ -1,25 +1,21 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 import os
 
 import sys
-import commands
+import subprocess
 
-machines = ['damien']
-#machines = ['sqrl', 'mario', 'luigi' ,'wario']
-#machines = ['luigi']
+pwd = os.getcwd()
+remote_host = 'damien'
 
-for file in sys.argv[1:]:
+for local_file in sys.argv[1:]:
 
-    pwd = os.environ['PWD']
+    if not local_file.startswith('/'):
+        local_file = pwd + '/' + local_file
 
-    if file[0] is not '/':
-        file = pwd + '/' + file
+    remote_file = local_file
+    # remote_file = remote_file.replace('/Users/', '/home/')
 
-    bfile = file
-    # bfile = bfile.replace('/Users/', '/home/')
-
-    for machine in machines:
-        command = 'rsync -azv -e ssh --exclude "*.pyc" --exclude ".digits" "%s" %s:"%s"' % (file, machine, bfile)
-        print command
-        print commands.getoutput(command)
+    command = f'rsync -avz --delete "{local_file}" {remote_host}:"{remote_file}"'
+    print(command)
+    subprocess.run(command, shell=True)
