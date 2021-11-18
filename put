@@ -1,0 +1,25 @@
+#!/usr/bin/python
+
+import os
+
+import sys
+import commands
+
+machines = ['damien']
+#machines = ['sqrl', 'mario', 'luigi' ,'wario']
+#machines = ['luigi']
+
+for file in sys.argv[1:]:
+
+    pwd = os.environ['PWD']
+
+    if file[0] is not '/':
+        file = pwd + '/' + file
+
+    bfile = file
+    # bfile = bfile.replace('/Users/', '/home/')
+
+    for machine in machines:
+        command = 'rsync -azv -e ssh --exclude "*.pyc" --exclude ".digits" "%s" %s:"%s"' % (file, machine, bfile)
+        print command
+        print commands.getoutput(command)

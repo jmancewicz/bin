@@ -3,6 +3,8 @@
 import argparse
 import json
 
+from write_attrs import get_attrs_from
+
 parser = argparse.ArgumentParser(description='get signatures from ogn file')
 parser.add_argument('ogn_files', type=str, nargs='*', help='ogn files')
 parser.add_argument('-g', '--gpu', action='store_true', help='add _gpu to types')
@@ -12,6 +14,7 @@ parser.add_argument('-cg', '--call-gpu', action='store_true', help='write the ca
 parser.add_argument('-cc', '--call-cpu', action='store_true', help='write the call with cpu')
 parser.add_argument('-cv', '--call-vars', action='store_true', help='write the call with vars')
 parser.add_argument('-cl', '--cls', action='store_true', help='write the class')
+parser.add_argument('-a', '--attrs', action='store_true', help='write the attrs')
 args = parser.parse_args()
 
 
@@ -19,6 +22,8 @@ def main():
     for ogn_file in args.ogn_files:
         if args.cls:
             signature = get_classes_from(ogn_file)
+        if args.attrs:
+            signature = get_attrs_from(ogn_file)
         else:
             signature = get_signatures_from(ogn_file, args.gpu, args.call, args.call_cpu,
                                             args.call_gpu, args.call_vars, args.call_raw)
@@ -175,6 +180,7 @@ def get_namespace_var(dictionary):
 
 def get_data_type(namespace, var_type):
     type_map = {
+        'bundle': 'bundle',
         'int': 'int',
         'double': 'double',
         'float': 'float',
@@ -209,6 +215,7 @@ def get_data_type(namespace, var_type):
 
 def get_cpu_type(namespace, var_type):
     type_map = {
+        'bundle': 'bundle',
         'int': 'int',
         'double': 'double',
         'float': 'float',
@@ -242,6 +249,7 @@ def get_cpu_type(namespace, var_type):
 
 def get_gpu_type(namespace, var_type):
     type_map = {
+        'bundle': 'bundle',
         'int': 'int',
         'double': 'double',
         'float': 'float',

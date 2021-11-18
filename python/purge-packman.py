@@ -95,7 +95,11 @@ def main():
         '/home/jmancewicz/dev/animation-tools/_build/',
         '/home/jmancewicz/dev/animation-tools/_repo/',
         '/home/jmancewicz/dev/Graphene/kit/_build/',
-        '/home/jmancewicz/dev/Graphene/kit/_repo/'
+        '/home/jmancewicz/dev/Graphene/kit/_repo/',
+        '/home/jmancewicz/dev/kit/kit/_build/',
+        '/home/jmancewicz/dev/kit/kit/_repo/',
+        '/home/jmancewicz/dev/particle-system/_build/',
+        '/home/jmancewicz/dev/particle-system/_repo/',
     ]
     repo_dir = '/home/jmancewicz/packman-repo/chk'
     purge(repo_dir, build_dirs)

@@ -49,7 +49,6 @@ class Project:
         self._print(')')
 
     def add_header(self):
-        # self._print('set(CMAKE_CUDA_COMPILER /usr/local/cuda-10.2/bin/nvcc)')
         nvcc = self.get_nvcc()
         self._print(f'set(CMAKE_CUDA_COMPILER {nvcc})')
         self._print('')
@@ -61,6 +60,7 @@ class Project:
         self._print('')
 
     def get_nvcc(self) -> str:
+        return '/usr/local/cuda/bin/nvcc'
         for dirname in ['_build', '/home/jmancewicz/packman-repo/chk/cuda']:
             output = self.find_in_dir(dirname, 'nvcc')
             if len(output[0]) > 0:
@@ -95,8 +95,11 @@ class Project:
         source_files = set()
         include_dirs = set()
         for file in output:
-            if file.endswith('.h') or file.endswith('.c') or file.endswith('.cpp') or file.endswith(
-                    '.cu') or file.endswith('.cuh'):
+
+            if 'rapidjson' in file:
+                continue
+
+            if (file.endswith('.h') or file.endswith('.c') or file.endswith('.cpp') or file.endswith('.cu') or file.endswith('.cuh')) and not file.endswith('stdint.h'):
                 path = os.path.dirname(file).split(os.sep)
                 # include all the parent dirs
                 for i in range(1, len(path) + 1):
@@ -130,7 +133,7 @@ class Project:
         repo_include_dirs = stdout.decode('utf-8').strip('\n').split('\n')
 
         for d in sorted(repo_include_dirs):
-            if d is not '':
+            if d != '':
                 self._print(f'include_directories({d})')
 
         for d in sorted(include_dirs):
@@ -189,7 +192,7 @@ class Project:
             fp.write(self.text)
 
     def add_set_priority(self):
-        self._print(f'set_property(TARGET {self.project} PROPERTY CUDA_ARCHITECTURES 35 50 72)')
+        self._print(f'set_property(TARGET {self.project} PROPERTY CUDA_ARCHITECTURES 72)')
 
 
 project = Project()

@@ -1,0 +1,22 @@
+#!/usr/bin/python
+
+import os
+
+import sys
+import commands
+
+pwd = os.environ['PWD']
+remote_host = 'damien'
+
+for local_file in sys.argv[1:]:
+
+    if local_file[0] is not '/':
+        local_file = pwd + '/' + local_file
+
+    remote_file = local_file
+    # remote_file = remote_file.replace('/Users/', '/home/')
+
+    command = 'rsync -azv -e ssh %s:"%s" "%s"' % (remote_host, remote_file, local_file)
+    command = 'rsync -azv %s:"%s" "%s"' % (remote_host, remote_file, local_file)
+    print command
+    print commands.getoutput(command)

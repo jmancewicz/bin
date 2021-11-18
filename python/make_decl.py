@@ -7,6 +7,7 @@ only be included in one computational unit.
 
 import glob
 import os
+import re
 
 
 def get_declaration_file(ogn_file: str) -> str:
@@ -35,11 +36,87 @@ def process(ogn_file, include_dir):
     with open(header_path) as fp:
         lines = fp.readlines()
 
+    # filter out initializations
     lines = [l for l in lines if not l.startswith('ogn::AttributeInitializer')]
+
+    lines = filter_out_constructor_definition(lines)
+    lines = filter_out_static_definitions(lines)
+    lines = filter_out_state_manager(lines)
+    lines = filter_out_defines(lines)
 
     with open(declaration_file, 'w') as fp:
         fp.writelines(lines)
 
+
+def filter_out_constructor_definition(lines):
+    new_lines = []
+    in_constructor = False
+    for line in lines:
+        constructor_line = False
+        if re.match(r'^    Ogn\w+Database.*', line):
+            line = line.replace(')', ');')
+            constructor_line = True
+
+        if not in_constructor:
+            new_lines.append(line)
+
+        if constructor_line:
+            in_constructor = True
+
+        if line.startswith('    }'):
+            in_constructor = False
+
+    lines = new_lines
+    return lines
+
+
+def filter_out_static_definitions(lines):
+    new_lines = []
+    in_constructor = False
+    for line in lines:
+        constructor_line = False
+        if re.match(r'^    static .*\)', line) or line.startswith('    bool validate'):
+            line = re.sub(r'\).*', ');', line)
+            constructor_line = True
+
+        if not in_constructor:
+            new_lines.append(line)
+
+        if constructor_line:
+            in_constructor = True
+
+        if line.startswith('    }'):
+            in_constructor = False
+
+    lines = new_lines
+    return lines
+
+
+def filter_out_defines(lines):
+    new_lines = []
+    in_constructor = False
+    for line in lines:
+        if line.startswith('#define'):
+            in_constructor = True
+
+        if not in_constructor:
+            new_lines.append(line)
+
+        if line.startswith('}'):
+            in_constructor = False
+
+    lines = new_lines
+    return lines
+
+
+def filter_out_state_manager(lines):
+    new_lines = []
+    for line in lines:
+        if not line.startswith('ogn::StateManager'):
+            new_lines.append(line)
+
+    lines = new_lines
+    return lines
 
 
 def find_root():
@@ -68,5 +145,6 @@ def main():
     include_dir = get_include_dir()
     for ogn_file in get_ogn_files():
         process(ogn_file, include_dir)
+
 
 main()

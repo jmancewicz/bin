@@ -28,6 +28,7 @@ STATUS_MAP = {
     'dev-input': 'Dev Input',
     'qa-input': 'QA Input',
     'verify-to-close': 'Verify To Close',
+    'automated-testing-bypass': 'Automated Testing Bypass',
 }
 
 
@@ -105,7 +106,7 @@ parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATU
 parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
-parser.add_argument('-d', '--description', type=str, nargs='?', required=IN_CREATE)
+parser.add_argument('-d', '--description', type=str, nargs='?')
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
 parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
 
@@ -173,8 +174,11 @@ def __assign_to_me__(keys):
 
 def __create__(issue_type, summary, description):
     # "customfield_16630": "Product Area is required."
-    product_area_name = "Animation"
-    product_area_id = 17785
+    # product_area_name = "Animation"
+    # product_area_id = 17785
+    product_area_name = "Terraform"
+    # product_area_id = 17689
+
     data = {
         "fields": {
             "project": {
@@ -212,12 +216,14 @@ def __create__(issue_type, summary, description):
 
 def list_issues(issues, all):
     issues_list = []
+    max_summary_length = 60
+
     for issue in issues:
         f = issue['fields']
         issues_list.append(
             {
                 'key': issue['key'],
-                'summary': f['summary'],
+                'summary': f['summary'][:max_summary_length],
                 'creator': f['creator']['displayName'],
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
@@ -227,7 +233,7 @@ def list_issues(issues, all):
             }
         )
 
-    issues_list = [issue for issue in issues_list if all or 'Close' not in issue['status']]
+    issues_list = [issue for issue in issues_list if all or ('Closed' not in issue['status'] and 'Archived' not in issue['status']) ]
 
     print_table(issues_list, get_issue_color)
 
@@ -355,7 +361,7 @@ def get_transitions(key):
 
 def __status__(keys, status):
     for key in keys:
-        transitions = get_transitions(keys[0])
+        transitions = get_transitions(key)
         if status not in transitions.keys():
             print(f'{status} not in {list(transitions.keys())} for {key}')
             continue
@@ -425,6 +431,8 @@ def __show__(keys):
 def main():
     keys = get_keys(args.keys)
     if args.action[0] == 'create':
+        if not args.description:
+            args.description = args.summary
         __create__(args.issue_type, args.summary, args.description)
     if args.action[0] == 'delete':
         __delete__(keys)

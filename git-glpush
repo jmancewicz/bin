@@ -4,8 +4,8 @@ branch=$(git rev-parse --abbrev-ref HEAD 2> /dev/null)
 # Check for u_int which works in linux but not in windows
 if git grep -q u_int ; then
     echo Replace u_int with uint32_t
-    git grep -w u_int
-    exit 1
+    git grep u_int
+#    exit 1
 fi
 
 #~/bin/python/pre-push-check.py

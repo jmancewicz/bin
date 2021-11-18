@@ -69,7 +69,6 @@ def main():
     if args.bump:
         for extension in extensions:
             version = bump_changelog(extension, args.bump, args.added, args.changed, args.fixed)
-            print('v', version)
             bump_extension(extension, version)
 
     if args.list:
@@ -154,7 +153,10 @@ def bump_changelog(extension, bump, added, changed, fixed):
         m = re.match(r'^#+\s+\[(\d+)\.(\d+)\.(\d+)]\s+-\s+\d{4}-\d{2}-\d{2}', line)
         if m:
             major, minor, tiny = m.groups()
+            print(f'{major}.{minor}.{tiny}', end=" => ")
             major, minor, tiny = bump_version(major, minor, tiny, bump)
+            major = 102
+            print(f'{major}.{minor}.{tiny}')
             today = datetime.date.today()
             date_str = today.strftime("%Y-%m-%d")
             version = f'{major}.{minor}.{tiny}'
@@ -234,6 +236,7 @@ def bump_extension(extension, version):
             lines[i] = f'version = "{version}"\n'
             break
     write_lines(file, lines)
+    print(lines)
 
 
 def bump_version(major, minor, tiny, bump):
