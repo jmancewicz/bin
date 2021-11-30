@@ -22,9 +22,9 @@ class Project:
     def write(self):
         self.add_header()
 
-        source_files, include_dirs = self.get_source_files()
+        source_files = self.get_source_files()
 
-        self.add_include_dirs(include_dirs)
+        self.add_include_dirs()
 
         self.add_executable(source_files)
 
@@ -57,28 +57,10 @@ class Project:
     @staticmethod
     def get_source_files():
         output = subprocess.getoutput('git ls-files *.h *.cpp *.cuh *.cu').split('\n')
+        source_files = sorted(output)
+        return source_files
 
-        source_files = set()
-        include_dirs = set()
-        for file in output:
-
-            path = os.path.dirname(file).split(os.sep)
-            # include all the parent dirs
-            for i in range(1, len(path) + 1):
-                pdir = os.sep.join(path[:i])
-                include_dirs.add(pdir)
-            source_files.add(file)
-
-        return source_files, []
-        return source_files, include_dirs
-
-    def add_include_dirs(self, include_dirs):
-        # paths = ['_build/kit_release/include',
-        #          '_build/kit_debug/include',
-        #          '_build/target-deps/rtx_plugins/include',
-        #          '_build/linux-x86_64/debug/kit/dev/include'
-        #          '_build/ogn/include',
-        #          '_build/target-deps']
+    def add_include_dirs(self, include_dirs=()):
         paths = [
             'source/pch',
             '_build/target-deps',
@@ -122,7 +104,6 @@ class Project:
 
     def add_line(self, s=''):
         self.text += s + '\n'
-        # print(s)
 
 
 if __name__ == '__main__':
