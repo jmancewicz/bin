@@ -1,5 +1,7 @@
 branch=$(git rev-parse --abbrev-ref HEAD 2> /dev/null)
-# git push origin HEAD:jmancewicz/dev/$branch --force
+#remote=dev/$USER/$branch
+remote=$branch
+# git push origin HEAD:$remote --force
 
 # Check for u_int which works in linux but not in windows
 if git grep -q u_int ; then
@@ -20,8 +22,8 @@ fi
 
 if git diff-index --quiet HEAD --; then
     # No uncommitted files so push
-    echo git push --force --set-upstream origin $branch
-    git push --force --set-upstream origin $branch
+    echo git push --force --set-upstream origin $remote
+    git push --force --set-upstream origin $remote
 else
     echo There are uncommitted changes
     exit 1
