@@ -8,18 +8,22 @@ import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
 
 
-def plot_data(data):
-    test_data = [(dt.datetime(2018, 7, 17, 0, 15), dt.datetime(2018, 7, 17, 0, 30), 'sleep'),
-                 (dt.datetime(2018, 7, 17, 0, 30), dt.datetime(2018, 7, 17, 0, 45), 'eat'),
-                 (dt.datetime(2018, 7, 17, 0, 45), dt.datetime(2018, 7, 17, 1, 0), 'work'),
-                 (dt.datetime(2018, 7, 17, 1, 0), dt.datetime(2018, 7, 17, 1, 30), 'sleep'),
-                 (dt.datetime(2018, 7, 17, 1, 15), dt.datetime(2018, 7, 17, 1, 30), 'eat'),
-                 (dt.datetime(2018, 7, 17, 1, 30), dt.datetime(2018, 7, 17, 1, 45), 'work')
-                 ]
+def plot_data(data_dict):
+    num_items = len(data_dict.keys())
 
-    cats = [d[2] for d in data]
+    # Gather cats outside of plot incase some days don't have all cats
+    cats = [d[2] for data in data_dict.values() for d in data]
     cats = sorted(list(set(cats)))
 
+    f, axs = plt.subplots(num_items, 1, sharex=True, figsize=(10, 7))
+
+    for i, title in enumerate(data_dict.keys()):
+        sub_plot_data(title, data_dict[title], axs[i], cats)
+
+    plt.show()
+
+
+def sub_plot_data(title, data, ax, cats):
     index = dict([(c, i) for i, c in enumerate(cats)])
 
     mpl_colors = ['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9']
@@ -39,7 +43,8 @@ def plot_data(data):
 
     bars = PolyCollection(vertices, facecolors=colors, edgecolor='black')
 
-    fig, ax = plt.subplots()
+    ax.set_title(title)
+
     ax.add_collection(bars)
     ax.autoscale()
     loc = mdates.MinuteLocator(byminute=[0])
@@ -48,23 +53,29 @@ def plot_data(data):
 
     ax.set_yticks(range(len(cats)))
     ax.set_yticklabels(cats)
-    plt.show()
 
 
 def get_data_from_logs():
     files = glob.glob(os.path.join(os.path.expanduser('~'), 'logs', '*/*.log'))
 
-    data = []
+    data = dict()
     for file in files:
         task, year, month, day, hour, minute, second = parse_file_name(file)
+
+        key = f'{year}-{month}-{day}'
+        if key not in data.keys():
+            data[key] = []
+
         with open(file) as fp:
             line = fp.readline()
             platform, duration = re.match(r'(\S+)\s+(\S+).*', line).groups()
             duration = parse_duration(duration)
-
         time_change = dt.timedelta(seconds=duration)
-        data += [(dt.datetime(year, month, day, hour, minute, second),
-                  dt.datetime(year, month, day, hour, minute, second) + time_change, task)]
+
+        # Ignore the date so that the time's line up
+        year, month, day = 2022, 1, 1
+        data[key] += [(dt.datetime(year, month, day, hour, minute, second),
+                       dt.datetime(year, month, day, hour, minute, second) + time_change, task)]
     return data
 
 
@@ -98,7 +109,7 @@ def parse_duration(duration):
         if hour_end < hour_start:
             hour_end += 12
 
-        duration = ((hour_end - hour_start) * 60 + minute_end - minute_end) * 60
+        duration = ((hour_end - hour_start) * 60 + minute_end - minute_start) * 60
         return duration
     assert False
 
@@ -117,3 +128,18 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test():
+    import numpy as np
+    # First create some toy data:
+    x = np.linspace(0, 2 * np.pi, 400)
+    y = np.sin(x ** 2)
+
+    # Create two subplots and unpack the output array immediately
+    f, (ax1, ax2) = plt.subplots(1, 2, sharey=True)
+    ax1.plot(x, y)
+    ax1.set_title('Sharing Y axis')
+    ax2.scatter(x, y)
+
+    plt.show()

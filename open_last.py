@@ -92,7 +92,8 @@ def open_last(partial_name):
     log_time()
 
     if has_usd:
-        # open_file(file)
+        open_file(file)
+        return
         print('#' * 200)
         # asyncio.run(hello_world())
         asyncio.run(open_file_and_log(file))
