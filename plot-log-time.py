@@ -19,7 +19,6 @@ def plot_data(data):
 
     cats = [d[2] for d in data]
     cats = sorted(list(set(cats)))
-    print(cats)
 
     index = dict([(c, i) for i, c in enumerate(cats)])
 
@@ -57,19 +56,51 @@ def get_data_from_logs():
 
     data = []
     for file in files:
-        print(file)
         task, year, month, day, hour, minute, second = parse_file_name(file)
         with open(file) as fp:
             line = fp.readline()
-            platform, duration = re.match(r'(\S+)\s+(\d+).*', line).groups()
-            duration = int(duration)
-            print(line, end='')
+            platform, duration = re.match(r'(\S+)\s+(\S+).*', line).groups()
+            duration = parse_duration(duration)
 
         time_change = dt.timedelta(seconds=duration)
         data += [(dt.datetime(year, month, day, hour, minute, second),
                   dt.datetime(year, month, day, hour, minute, second) + time_change, task)]
-    print(files)
     return data
+
+
+def parse_duration(duration):
+    # Try as a float
+    m = re.match(r'^[\d.]+$', duration)
+    if m:
+        duration = float(duration)
+        return duration
+
+    # Try as H:M-H:M
+    m = re.match(r'(\d+):(\d+)-(\d+):(\d+)$', duration)
+    if m:
+        hour_start, minute_start, hour_end, minute_end = [int(i) for i in m.groups()]
+        if hour_end < hour_start:
+            hour_end += 12
+
+        duration = ((hour_end - hour_start) * 60 + minute_end - minute_end) * 60
+        return duration
+
+    # Try as H:M- (open ended)
+    m = re.match(r'(\d+):(\d+)-$', duration)
+    if m:
+        hour_start, minute_start = [int(i) for i in m.groups()]
+
+        now = dt.datetime.now()
+
+        hour_end = now.hour
+        minute_end = now.minute
+
+        if hour_end < hour_start:
+            hour_end += 12
+
+        duration = ((hour_end - hour_start) * 60 + minute_end - minute_end) * 60
+        return duration
+    assert False
 
 
 def parse_file_name(file_name):
