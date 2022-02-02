@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+
+import glob
+import os.path
+import re
+
+from termcolor import colored
+
+
+def main():
+    exts = get_exts()
+    exts = sorted(exts)
+    print('\n'.join(exts))
+
+
+def get_exts():
+    exts = []
+    ext_files = get_etx_files()
+    for ext_file in ext_files:
+        exts += get_ext(ext_file)
+    return exts
+
+
+def get_ext(ext_file):
+    names = []
+    version = None
+    with open(ext_file) as fp:
+        for line in fp:
+            m = re.match(r'version\s*=\s*"(.*)"', line)
+            if m:
+                version = m.group(1)
+            m = re.match(r'name\s*=\s*"(.*)"', line)
+            if m:
+                names.append(m.group(1))
+
+    if len(names) == 0 or version is None:
+        print(f'{ext_file} has issues {len(names)} names and version {version}.')
+    # assert len(names) > 0
+    # assert version is not None
+
+    if version is not None:
+        target = 'unknown'
+        if 'source/extensions' in ext_file:
+            target = colored('source', 'green')
+        else:
+            assert 'packman-repo' in ext_file
+            if 'debug/' in ext_file:
+                target = colored('packman-repo (debug)', 'red')
+            elif 'release/' in ext_file:
+                target = colored('packman-repo (release)', 'yellow')
+            else:
+                target = colored('packman-repo (generic)', 'blue')
+
+        exts = [f'{name}-{version} {target} {ext_file}' for name in names]
+    else:
+        exts = []
+    return exts
+
+
+def get_etx_files():
+    files = glob.glob('./**/extension.toml', recursive=True)
+
+    files = [os.path.realpath(file) for file in files]
+    files = list(set(files))
+    return files
+
+
+if __name__ == '__main__':
+    main()
