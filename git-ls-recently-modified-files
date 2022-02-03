@@ -3,8 +3,8 @@ import os.path
 import subprocess
 import time
 
-# check for files in the git repo that were mondified in the past n minutes
-n_minutes = 5
+# check for files in the git repo that were modified in the past n minutes
+n_minutes = 15
 n_seconds = n_minutes * 60
 
 output = subprocess.check_output(['git', 'ls-files']).decode("utf-8").strip('\n').split('\n')

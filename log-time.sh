@@ -59,4 +59,36 @@ function unwait () {
     head "$waiting_file"
 }
 
+function __log_code_changes() {
+    n_minutes=1500
+    n_seconds=$((n_minutes * 60))
+    # check these dirs for changes
+    for dir in /work/dev/animation-tools* /work/dev/particle-system* /work/dev/kit-*
+    do
+      # shellcheck disable=SC2164
+      cd "$dir"; files=$(~/bin/git-ls-recently-modified-files)
+
+      if [ -n "$files" ];
+      then
+        dir_name="$HOME/logs/coding/"
+        file_name="$(date -d "- $n_minutes minutes" +"$dir_name"/%Y-%m-%d-%H:%M:%S.log)"
+        start_time="$(date +%H:%M)"
+        mkdir -p "$dir_name"
+        echo "$OSTYPE $n_seconds $dir" >> "$file_name"
+        echo "$OSTYPE $n_seconds $dir" "$file_name"
+
+        return
+      fi
+    done
+}
+
+# */15  * * * * (source ~/bin/log-time.sh ; log_code_changes)
+
+function log_code_changes() {
+  # Run in a subshell so the dir does not change
+  (__log_code_changes)
+}
+
 #"$@"
+
+echo There
