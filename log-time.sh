@@ -60,10 +60,10 @@ function unwait () {
 }
 
 function __log_code_changes() {
-    n_minutes=1500
+    n_minutes=15
     n_seconds=$((n_minutes * 60))
     # check these dirs for changes
-    for dir in /work/dev/animation-tools* /work/dev/particle-system* /work/dev/kit-*
+    for dir in ~/bin /work/dev/animation-tools* /work/dev/particle-system* /work/dev/kit-*
     do
       # shellcheck disable=SC2164
       cd "$dir"; files=$(~/bin/git-ls-recently-modified-files)

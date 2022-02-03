@@ -17,7 +17,7 @@ def plot_data(data_dict):
 
     f, axs = plt.subplots(num_items, 1, sharex=True, figsize=(10, 7))
 
-    for i, title in enumerate(data_dict.keys()):
+    for i, title in enumerate(sorted(data_dict.keys())):
         sub_plot_data(title, data_dict[title], axs[i], cats)
 
     plt.show()
@@ -47,9 +47,9 @@ def sub_plot_data(title, data, ax, cats):
 
     ax.add_collection(bars)
     ax.autoscale()
-    loc = mdates.MinuteLocator(byminute=[0])
-    ax.xaxis.set_major_locator(loc)
-    ax.xaxis.set_major_formatter(mdates.AutoDateFormatter(loc))
+
+    ax.xaxis.set_major_locator(mdates.HourLocator(interval=1))   # every hour
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
 
     ax.set_yticks(range(len(cats)))
     ax.set_yticklabels(cats)
@@ -60,9 +60,8 @@ def get_data_from_logs():
 
     data = dict()
     for file in files:
-        task, year, month, day, hour, minute, second = parse_file_name(file)
+        task, year, month, day, hour, minute, second, key = parse_file_name(file)
 
-        key = f'{year}-{month}-{day}'
         if key not in data.keys():
             data[key] = []
 
@@ -118,7 +117,8 @@ def parse_file_name(file_name):
     m = re.match(r'.*/logs/([^/]+)/(\d{4}).(\d{2}).(\d{2}).(\d{2}).(\d{2}).(\d{2})..*', file_name)
     assert m
     task, year, month, day, hour, minute, second = m.groups()
-    return task, int(year), int(month), int(day), int(hour), int(minute), int(second)
+    key = f'{year}-{month}-{day}'
+    return task, int(year), int(month), int(day), int(hour), int(minute), int(second), key
 
 
 def main():

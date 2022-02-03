@@ -1,0 +1,26 @@
+#!/usr/bin/perl
+
+## highlight str
+
+#my($norm) = `tput sgr0`;
+#my($bold) = `tput bold`;
+my($blok) = `tput smso`;
+
+my ($bold)      = "\033[01m";
+my ($red)       = "\033[31m";
+my ($green)     = "\033[32m";
+my ($yellow)    = "\033[33m";
+my ($blue)      = "\033[34m";
+my ($norm)      = "\033[00m";
+my ($reverse)   = "\033[07m";
+my ($underline) = "\033[04m";
+my ($flash)     = "\033[05m";
+
+my ($hl)        = $red;
+# $hl = "$red$flash";
+
+while (<>) {
+    s/(^\+[^\+].*)/$green\1$norm/o;
+    s/(^\-[^\-].*)/$red\1$norm/o;
+    print;
+}
