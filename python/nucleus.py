@@ -32,7 +32,7 @@ def print_table(items_list):
         use_color = True
         if use_color:
             if 'platform' in item.keys():
-                if item['platform'] == 'linux-x86_64':
+                if item['platform'] in 'linux-x86_64':
                     line = colored(line, 'green')
                 elif item['platform'] == 'windows-x86_64':
                     line = colored(line, 'blue')
@@ -204,7 +204,7 @@ def print_local_extension(show_other_devs, all_versions, every_extension):
         # print(json.dumps(data, indent=2, sort_keys=True))
         name = [i['name'] for i in data['python']['module'] if '.tests' not in i['name']]
         name = name[0]
-        platform = 'unknown'
+        platform = 'linux-x86_64'
         if 'version' in data['package']:
             version = [int(x) for x in data['package']['version'].split('.')]
         else:
