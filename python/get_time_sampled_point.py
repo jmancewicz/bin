@@ -13,7 +13,7 @@ def read_file(file_name, index):
 
 
 def main():
-    file_name = '/home/jmancewicz/dev/usd/viking/viking-bundle-flat.usda'
+    file_name = '/work/dev/usd/viking/viking-bundle-flat.usda'
     index = 2068
     read_file(file_name, index)
 

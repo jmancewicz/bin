@@ -19,6 +19,17 @@ except:
 def log_time():
     try:
         import omni.kit
+
+        async def wait_for_update(usd_context=omni.usd.get_context(), wait_frames=10):
+            max_loops = 0
+            while max_loops < wait_frames:
+                _, files_loaded, total_files = usd_context.get_stage_loading_status()
+                await omni.kit.app.get_app().next_update_async()
+                if files_loaded or total_files:
+                    continue
+                max_loops = max_loops + 1
+
+
         start_up_time = omni.kit.app.get_app().get_time_since_start_s()
         print('#' * 40)
         print(f'start up time = {start_up_time}')
@@ -46,30 +57,9 @@ def log_time():
 import subprocess
 
 
-async def hello_world():
-    print('hello')
-    await asyncio.sleep(1)
-    print('world')
-
-
 async def open_file_and_log(file_name):
-    print('?' * 200)
     import carb
-    print('1' * 200)
-    success = await omni.usd.get_context().open_stage_async(file_name)
-    print('2' * 200)
-    while True:
-        print('3' * 200)
-        carb.log_warn('Trying')
-        try:
-            event, payload = await asyncio.wait_for(
-                omni.usd.get_context().next_stage_event_async(), timeout=300.0
-            )
-            print(event)
-            if event == int(omni.usd.StageEventType.ASSETS_LOADED):
-                break
-        except asyncio.TimeoutError:
-            break
+    await omni.usd.get_context().open_stage_async(file_name)
     log_time()
 
 
@@ -88,15 +78,13 @@ def open_last(partial_name):
     path = f"{root}/source/extensions"
     file = get_last_saved_file(path, partial_name)
 
-    print(file, has_usd)
+    print(file)
     log_time()
 
     if has_usd:
-        open_file(file)
-        return
+        # open_file(file)
         print('#' * 200)
-        # asyncio.run(hello_world())
-        asyncio.run(open_file_and_log(file))
+        asyncio.ensure_future(open_file_and_log(file))
 
 
 def get_last_saved_file(path, partial_name):

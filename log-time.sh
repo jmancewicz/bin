@@ -2,6 +2,7 @@
 
 # Time the execution of a command and write it to a log if greater than 0 seconds
 function log_time () {
+    start_date=$(date)
     start_time=$(date +%s)
 
     "$@"
@@ -9,6 +10,9 @@ function log_time () {
     end_time=$(date +%s)
 
     delta_time=$((end_time-start_time))
+
+    echo "$start_date"
+    date
 
     if [[ "$delta_time" != "0" ]]; then
         echo "Delta $delta_time seconds"
@@ -66,7 +70,8 @@ function __log_code_changes() {
     for dir in ~/bin /work/dev/animation-tools* /work/dev/particle-system* /work/dev/kit-*
     do
       # shellcheck disable=SC2164
-      cd "$dir"; files=$(~/bin/git-ls-recently-modified-files)
+      cd "$dir"
+      files=$(~/bin/git-ls-recently-modified-files)
 
       if [ -n "$files" ];
       then
@@ -89,6 +94,10 @@ function log_code_changes() {
   (__log_code_changes)
 }
 
-#"$@"
+function log_build() {
+  # Run in a subshell so the dir does not change
+    echo "$@"
+    log_time "$@"
+}
 
-echo There
+#"$@"

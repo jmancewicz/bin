@@ -3,6 +3,7 @@
 import glob
 import os.path
 import re
+import sys
 
 from termcolor import colored
 
@@ -16,6 +17,10 @@ def main():
 def get_exts():
     exts = []
     ext_files = get_etx_files()
+
+    if len(sys.argv) > 1:
+        ext_files = list(filter(lambda x: sys.argv[1] in x, ext_files))
+
     for ext_file in ext_files:
         exts += get_ext(ext_file)
     return exts
@@ -42,15 +47,14 @@ def get_ext(ext_file):
         target = 'unknown'
         if 'source/extensions' in ext_file:
             target = colored('source', 'green')
-        else:
-            assert 'packman-repo' in ext_file
-            if 'debug/' in ext_file:
-                target = colored('packman-repo (debug)', 'red')
-            elif 'release/' in ext_file:
-                target = colored('packman-repo (release)', 'yellow')
-            else:
-                target = colored('packman-repo (generic)', 'blue')
 
+        elif 'debug/' in ext_file:
+            target = colored('packman-repo (debug)', 'red')
+        elif 'release/' in ext_file:
+            target = colored('packman-repo (release)', 'yellow')
+        else:
+            target = colored('packman-repo (generic)', 'blue')
+ 
         exts = [f'{name}-{version} {target} {ext_file}' for name in names]
     else:
         exts = []

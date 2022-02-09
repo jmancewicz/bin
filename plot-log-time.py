@@ -15,12 +15,29 @@ def plot_data(data_dict):
     cats = [d[2] for data in data_dict.values() for d in data]
     cats = sorted(list(set(cats)))
 
-    f, axs = plt.subplots(num_items, 1, sharex=True, figsize=(10, 7))
+    f, axs = plt.subplots(num_items, 1, sharex=True, figsize=(10, 2.5 * num_items))
 
     for i, title in enumerate(sorted(data_dict.keys())):
         sub_plot_data(title, data_dict[title], axs[i], cats)
 
     plt.show()
+
+
+def plot_hist(data_dict):
+    kit_hist_data = gather_data_for_cat(data_dict, 'kit')
+    build_hist_data = gather_data_for_cat(data_dict, 'build.sh')
+
+    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
+    axs.hist(kit_hist_data, bins=20)
+    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
+    axs.hist(build_hist_data, bins=20)
+    plt.show()
+
+
+def gather_data_for_cat(data_dict, cat):
+    data = [d[3] for data in data_dict.values() for d in data if d[2] == cat]
+    print(data)
+    return data
 
 
 def sub_plot_data(title, data, ax, cats):
@@ -48,7 +65,7 @@ def sub_plot_data(title, data, ax, cats):
     ax.add_collection(bars)
     ax.autoscale()
 
-    ax.xaxis.set_major_locator(mdates.HourLocator(interval=1))   # every hour
+    ax.xaxis.set_major_locator(mdates.HourLocator(interval=2))  # every hour
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
 
     ax.set_yticks(range(len(cats)))
@@ -74,7 +91,8 @@ def get_data_from_logs():
         # Ignore the date so that the time's line up
         year, month, day = 2022, 1, 1
         data[key] += [(dt.datetime(year, month, day, hour, minute, second),
-                       dt.datetime(year, month, day, hour, minute, second) + time_change, task)]
+                       dt.datetime(year, month, day, hour, minute, second) + time_change, task,
+                       duration)]
     return data
 
 
@@ -124,6 +142,7 @@ def parse_file_name(file_name):
 def main():
     data = get_data_from_logs()
     plot_data(data)
+    # plot_hist(data)
 
 
 if __name__ == '__main__':
