@@ -6,6 +6,7 @@ function log_time () {
     start_time=$(date +%s)
 
     "$@"
+    status=$?
 
     end_time=$(date +%s)
 
@@ -25,6 +26,7 @@ function log_time () {
         mkdir -p "$dir_name"
         echo "$OSTYPE $delta_time $PWD $*" >> "$file_name"
     fi
+    return $status
 }
 
 function get_waiting_file () {
@@ -98,6 +100,15 @@ function log_build() {
   # Run in a subshell so the dir does not change
     echo "$@"
     log_time "$@"
+
+    status=$?
+    if [ "$status" -eq "0" ]; then
+        echo PASS
+        paplay /usr/share/sounds/ubuntu/stereo/dialog-information.ogg
+    else
+        echo FAIL
+        paplay /usr/share/sounds/ubuntu/stereo/dialog-error.ogg
+    fi
 }
 
 #"$@"

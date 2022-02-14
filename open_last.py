@@ -76,9 +76,10 @@ def open_last(partial_name):
 
     root = os.getcwd()
     path = f"{root}/source/extensions"
+    path = f"/work/usd"
     file = get_last_saved_file(path, partial_name)
 
-    print(file)
+    print('##', file)
     log_time()
 
     if has_usd:
@@ -95,7 +96,7 @@ def get_last_saved_file(path, partial_name):
     """
 
     # args = f"ls -1t {path}"
-    args = fr"find {path} -name {partial_name}\*.usda | xargs ls -1t"
+    args = fr"find {path} -name {partial_name}\*.usda -or -name {partial_name}\*.usd | xargs ls -1t"
 
     process = subprocess.Popen(args, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = process.communicate()

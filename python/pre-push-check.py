@@ -3,19 +3,29 @@
 Checks to run before pushing to gitlab.
 """
 
-import subprocess
-import re
+import json
 import os
+import re
+import subprocess
+from typing import List
+
 import readchar
 import toml
-import sys
 from termcolor import colored
 
 PIPE = subprocess.PIPE
 
 
 def main(exts=[]):
-    files = get_changed_files()
+    reference_branch = get_likely_reference_branch()
+    files = get_changed_files(reference_branch)
+    files = list(filter(lambda line: '/gen/' not in line, files))
+
+    print(f'Comparing to branch {colored(reference_branch, "green")}.')
+    print('\n    '.join(files))
+
+    list_ogn_changes(reference_branch)
+
     exts += get_extensions_from_files(files)
     exts = list(set(exts))
 
@@ -102,7 +112,7 @@ def check_extension_keys(exts) -> int:
         file = f'source/extensions/{ext}/config/extension.toml'
         toml_file = toml.load(file)
         package = toml_file['package']
-        print(sorted(package.keys()))
+        # print(sorted(package.keys()))
         for key in required.keys():
             if key not in package.keys():
                 print(colored(f'    Key {key} missing from extension.', 'red'))
@@ -147,19 +157,107 @@ def get_char():
 def get_extensions_from_files(files) -> list:
     exts = set()
     for file in files:
-        m = re.match(r'source/extensions/(omni.anim.\w+)/', file)
+        m = re.match(r'source/extensions/(omni\.[^/]+)/', file)
         if m:
             exts.add(m.group(1))
     return list(exts)
 
 
-def get_changed_files():
-    process = subprocess.Popen(['git', 'diff', '--name-only', 'origin/main'], stdout=PIPE,
-                               stderr=PIPE)
+def get_changed_files(reference_branch):
+    return exec_command(['git', 'diff', '--name-only', reference_branch])
+
+
+def get_user_name():
+    return exec_command(['git', 'config', '--get', 'user.name'])[0]
+
+
+def get_likely_reference_branch():
+    output = exec_command(['git', 'log', '--graph', '--abbrev-commit',
+                           '--pretty=format:"%h -%d %s <%an>"'])
+    user_name = get_user_name()
+
+    for line in output:
+
+        m = re.match(r'^\* +"([\da-f]+) - +(.+)<(.+)>', line)
+        if m:
+            current_branch, comment, current_user_name = m.groups()
+
+            # Return if commit is a Merge
+            if comment.startswith('Merge branch'):
+                return current_branch
+
+            # Return if user changes
+            if current_user_name != user_name:
+                return current_branch
+
+    assert False
+
+
+def exec_command(command: List) -> List:
+    process = subprocess.Popen(command, stdout=PIPE, stderr=PIPE)
     stdout, stderr = process.communicate()
-    files = stdout.decode().split('\n')
-    files = [f for f in files if len(f) > 2]
-    return files
+    output = stdout.decode().split('\n')
+    output = [f for f in output if len(f) > 0]
+    return output
+
+
+def flatten_json(y):
+    out = []
+    sep = ':'
+
+    def flatten(x, name=''):
+        if type(x) is tuple:
+            assert len(x) == 2
+            flatten(x[1], name + x[0] + sep)
+
+        elif type(x) is dict:
+            for a in x:
+                flatten(x[a], name + a + sep)
+        elif isinstance(x, list):
+            i = 0
+            for a in x:
+                # flatten(a, name + str(i) + sep)
+                flatten(a, name + sep)
+                i += 1
+        else:
+            out.append(f'{name} = {x}')
+
+    flatten(y)
+    return out
+
+
+def diff(old, new):
+    removed = set(old) - set(new)
+    added = set(new) - set(old)
+
+    changed = [f'+ {x}' for x in added] + [f'- {x}' for x in removed]
+
+    changed = sorted(changed, key=lambda x: x[1:])
+
+    for change in changed:
+        color = 'green' if change.startswith('+') else 'red'
+        print(colored(change, color))
+
+    return len(changed) > 0
+
+
+def list_ogn_changes(reference_branch) -> bool:
+    ogn_files = exec_command(['git', 'diff', '--name-only', reference_branch, '*.ogn'])
+    changed = False
+    for ogn_file in ogn_files:
+        old = exec_command(['git', 'show', f'{reference_branch}:{ogn_file}'])
+        old = '\n'.join(old)
+        old = json.loads(old)
+        old = flatten_json(old)
+
+        new = exec_command(['git', 'show', f'HEAD:{ogn_file}'])
+        new = '\n'.join(new)
+        new = json.loads(new)
+        new = flatten_json(new)
+
+        if diff(old, new):
+            changed = True
+    return changed
 
 
 def get_git_config(item):

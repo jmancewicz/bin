@@ -3,7 +3,7 @@ import glob
 import os.path
 import re
 
-import matplotlib.dates as mdates
+import matplotlib.dates as dates
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
 
@@ -11,7 +11,7 @@ from matplotlib.collections import PolyCollection
 def plot_data(data_dict):
     num_items = len(data_dict.keys())
 
-    # Gather cats outside of plot incase some days don't have all cats
+    # Gather cats outside of plot in case some days don't have all cats
     cats = [d[2] for data in data_dict.values() for d in data]
     cats = sorted(list(set(cats)))
 
@@ -27,9 +27,9 @@ def plot_hist(data_dict):
     kit_hist_data = gather_data_for_cat(data_dict, 'kit')
     build_hist_data = gather_data_for_cat(data_dict, 'build.sh')
 
-    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
+    f, axs = plt.subplots(1, 1, sharex="False", figsize=(10, 7))
     axs.hist(kit_hist_data, bins=20)
-    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
+    f, axs = plt.subplots(1, 1, sharex="False", figsize=(10, 7))
     axs.hist(build_hist_data, bins=20)
     plt.show()
 
@@ -49,24 +49,26 @@ def sub_plot_data(title, data, ax, cats):
     colors = []
     for d in data:
         idx = index[d[2]]
-        v = [(mdates.date2num(d[0]), idx - .4),
-             (mdates.date2num(d[0]), idx + .4),
-             (mdates.date2num(d[1]), idx + .4),
-             (mdates.date2num(d[1]), idx - .4),
-             (mdates.date2num(d[0]), idx - .4)]
+        v = [(dates.date2num(d[0]), idx - .4),
+             (dates.date2num(d[0]), idx + .4),
+             (dates.date2num(d[1]), idx + .4),
+             (dates.date2num(d[1]), idx - .4),
+             (dates.date2num(d[0]), idx - .4)]
         vertices.append(v)
 
         colors.append(mpl_colors[idx % len(mpl_colors)])
 
-    bars = PolyCollection(vertices, facecolors=colors, edgecolor='black')
+    edgecolor = 'black'
+    edgecolor = colors
+    bars = PolyCollection(vertices, facecolors=colors, edgecolor=edgecolor)
 
     ax.set_title(title)
 
     ax.add_collection(bars)
     ax.autoscale()
 
-    ax.xaxis.set_major_locator(mdates.HourLocator(interval=2))  # every hour
-    ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
+    ax.xaxis.set_major_locator(dates.HourLocator(interval=2))  # every hour
+    ax.xaxis.set_major_formatter(dates.DateFormatter('%H:%M'))
 
     ax.set_yticks(range(len(cats)))
     ax.set_yticklabels(cats)
@@ -135,6 +137,7 @@ def parse_file_name(file_name):
     m = re.match(r'.*/logs/([^/]+)/(\d{4}).(\d{2}).(\d{2}).(\d{2}).(\d{2}).(\d{2})..*', file_name)
     assert m
     task, year, month, day, hour, minute, second = m.groups()
+    print(task, year, month, day, hour, minute, second, file_name)
     key = f'{year}-{month}-{day}'
     return task, int(year), int(month), int(day), int(hour), int(minute), int(second), key
 
@@ -156,7 +159,7 @@ def test():
     y = np.sin(x ** 2)
 
     # Create two subplots and unpack the output array immediately
-    f, (ax1, ax2) = plt.subplots(1, 2, sharey=True)
+    f, (ax1, ax2) = plt.subplots(1, 2, sharey="True")
     ax1.plot(x, y)
     ax1.set_title('Sharing Y axis')
     ax2.scatter(x, y)
