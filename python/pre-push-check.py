@@ -17,11 +17,12 @@ PIPE = subprocess.PIPE
 
 
 def main(exts=[]):
-    reference_branch = get_likely_reference_branch()
+    reference_branch, comment, user = get_likely_reference_branch()
+    print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
+
     files = get_changed_files(reference_branch)
     files = list(filter(lambda line: '/gen/' not in line, files))
 
-    print(f'Comparing to branch {colored(reference_branch, "green")}.')
     print('\n    '.join(files))
 
     list_ogn_changes(reference_branch)
@@ -31,6 +32,7 @@ def main(exts=[]):
 
     error = 0
     warning = 0
+    check_versions_bumped(exts, reference_branch)
     error += check_icons_exist(exts)
     error += check_previews_exist(exts)
     warning += check_readmes_updated(exts, files)
@@ -109,7 +111,7 @@ def check_extension_keys(exts) -> int:
     error = 0
     for ext in exts:
         ext_error = 0
-        file = f'source/extensions/{ext}/config/extension.toml'
+        file = get_extension_file(ext)
         toml_file = toml.load(file)
         package = toml_file['package']
         # print(sorted(package.keys()))
@@ -122,6 +124,48 @@ def check_extension_keys(exts) -> int:
             ask_to_edit(file)
         error += ext_error
     return error
+
+
+def check_versions_bumped(exts, reference_branch):
+    error = 0
+    for ext in exts:
+        error += check_version_bumped(ext, reference_branch)
+    return error
+
+
+def parse_version(version):
+    return re.match(r'(\d+)\.(\d+)\.(\d+)', version).groups()
+
+
+def check_version_bumped(ext, reference_branch):
+    file = get_extension_file(ext)
+
+    old = get_file_text(reference_branch, file)
+    old = toml.loads(old)
+    old_version = old['package']['version']
+
+    new = get_file_text('HEAD', file)
+    new = toml.loads(new)
+    new_version = new['package']['version']
+
+    if new_version == old_version:
+        print(colored(f'Version in {file} is not updated.', 'red'))
+        ask_to_edit(file)
+        return 1
+    else:
+        print(f'Version for {ext} from {old_version} to {new_version}.')
+    return 0
+
+
+def get_file_text(branch, file):
+    text = exec_command(['git', 'show', f'{branch}:{file}'])
+    text = '\n'.join(text)
+    return text
+
+
+def get_extension_file(ext):
+    file = f'source/extensions/{ext}/config/extension.toml'
+    return file
 
 
 def check_file_exists(ext, file) -> int:
@@ -184,11 +228,11 @@ def get_likely_reference_branch():
 
             # Return if commit is a Merge
             if comment.startswith('Merge branch'):
-                return current_branch
+                return current_branch, comment, user_name
 
             # Return if user changes
             if current_user_name != user_name:
-                return current_branch
+                return current_branch, comment, user_name
 
     assert False
 
@@ -245,13 +289,11 @@ def list_ogn_changes(reference_branch) -> bool:
     ogn_files = exec_command(['git', 'diff', '--name-only', reference_branch, '*.ogn'])
     changed = False
     for ogn_file in ogn_files:
-        old = exec_command(['git', 'show', f'{reference_branch}:{ogn_file}'])
-        old = '\n'.join(old)
+        old = get_file_text(reference_branch, ogn_file)
         old = json.loads(old)
         old = flatten_json(old)
 
-        new = exec_command(['git', 'show', f'HEAD:{ogn_file}'])
-        new = '\n'.join(new)
+        new = get_file_text('HEAD', ogn_file)
         new = json.loads(new)
         new = flatten_json(new)
 
@@ -272,5 +314,6 @@ def edit_file(file):
     process.communicate()
 
 
-# main(['omni.anim.deltaMush', 'omni.anim.homes', 'omni.anim.magnet', ])
-main()
+# main(['omni.anim.deltaMush', 'omni.anim.prox', 'omni.anim.magnet', ])
+main(['omni.anim.prox'])
+# main()
