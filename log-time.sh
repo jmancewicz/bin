@@ -109,6 +109,7 @@ function log_build() {
         echo FAIL
         paplay /usr/share/sounds/ubuntu/stereo/dialog-error.ogg
     fi
+    return $status
 }
 
 #"$@"

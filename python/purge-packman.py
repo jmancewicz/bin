@@ -94,10 +94,10 @@ def main():
     build_dirs = [
         '/work/dev/animation-tools/_build/',
         '/work/dev/animation-tools/_repo/',
-        '/work/dev/Graphene/kit/_build/',
-        '/work/dev/Graphene/kit/_repo/',
-        '/work/dev/kit/kit/_build/',
-        '/work/dev/kit/kit/_repo/',
+        '/work/dev/kit-anim-tools/kit/_build/',
+        '/work/dev/kit-anim-tools/kit/_repo/',
+        '/work/dev/kit-gpu-interop/kit/_build/',
+        '/work/dev/kit-gpu-interop/kit/_repo/',
         '/work/dev/particle-system/_build/',
         '/work/dev/particle-system/_repo/',
     ]

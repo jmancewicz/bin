@@ -27,9 +27,9 @@ def plot_hist(data_dict):
     kit_hist_data = gather_data_for_cat(data_dict, 'kit')
     build_hist_data = gather_data_for_cat(data_dict, 'build.sh')
 
-    f, axs = plt.subplots(1, 1, sharex="False", figsize=(10, 7))
+    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
     axs.hist(kit_hist_data, bins=20)
-    f, axs = plt.subplots(1, 1, sharex="False", figsize=(10, 7))
+    f, axs = plt.subplots(1, 1, sharex=False, figsize=(10, 7))
     axs.hist(build_hist_data, bins=20)
     plt.show()
 
@@ -145,7 +145,7 @@ def parse_file_name(file_name):
 def main():
     data = get_data_from_logs()
     plot_data(data)
-    # plot_hist(data)
+    plot_hist(data)
 
 
 if __name__ == '__main__':

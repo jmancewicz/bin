@@ -168,7 +168,12 @@ def print_extension(table, show_other_devs, all_versions, every_extension):
     print_table(table)
 
 
-def print_remote_extension(show_other_devs, all_versions, every_extension):
+def filter_table(pattern, table):
+    table = list(filter(lambda x: pattern in x['name'], table))
+    return table
+
+
+def print_remote_extension(pattern, show_other_devs, all_versions, every_extension):
     manager = omni.kit.app.get_app().get_extension_manager()
     manager.sync_registry()
     table = []
@@ -191,18 +196,27 @@ def print_remote_extension(show_other_devs, all_versions, every_extension):
                 'authors': authors,
             }
         )
+
+    table = filter_table(pattern, table)
+
     print_extension(table, show_other_devs, all_versions, every_extension)
 
 
-def print_local_extension(show_other_devs, all_versions, every_extension):
+def print_local_extension(pattern, show_other_devs, all_versions, every_extension):
     import glob
     import toml
     path = '/work/dev/animation-tools/source/extensions/**/extension.toml'
     table = []
     for file in glob.iglob(path, recursive=True):
         data = toml.load(file)
-        # print(json.dumps(data, indent=2, sort_keys=True))
         name = [i['name'] for i in data['python']['module'] if '.tests' not in i['name']]
+
+        if len(name) == 0:
+            # import json
+            # print(json.dumps(data, indent=2, sort_keys=True))
+            # print(f'No non-test extension found in {file}.')
+            continue
+
         name = name[0]
         platform = 'linux-x86_64'
         if 'version' in data['package']:
@@ -222,6 +236,9 @@ def print_local_extension(show_other_devs, all_versions, every_extension):
                 'authors': authors,
             }
         )
+
+    table = filter_table(pattern, table)
+
     print_extension(table, show_other_devs, all_versions, every_extension)
 
 
@@ -231,6 +248,7 @@ print('#' * 40)
 print(sys.argv)
 print('#' * 40)
 parser = argparse.ArgumentParser(description='interface with nucleus')
+parser.add_argument('pattern', nargs='?', help='Partial extension name')
 parser.add_argument('-o', '--show-other-devs', action='store_true', help='Show all developers')
 parser.add_argument('-a', '--all-versions', action='store_true', help='Show all versions')
 parser.add_argument('-e', '--every-extension', action='store_true', help='Show all extension')
@@ -239,9 +257,11 @@ args = parser.parse_args()
 
 
 def main():
-    print_remote_extension(args.show_other_devs, args.all_versions, args.every_extension)
+    print_remote_extension(args.pattern, args.show_other_devs, args.all_versions,
+                           args.every_extension)
     print('#' * 40)
-    print_local_extension(args.show_other_devs, args.all_versions, args.every_extension)
+    print_local_extension(args.pattern, args.show_other_devs, args.all_versions,
+                          args.every_extension)
 
 
 main()
