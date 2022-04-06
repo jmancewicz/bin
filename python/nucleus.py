@@ -1,7 +1,7 @@
 import argparse
 import datetime
 import re
-from os import listdir
+from os import listdir, getcwd
 from os.path import isdir, join
 
 import omni.kit.app
@@ -148,7 +148,7 @@ def get_local_extensions(path):
 
 
 def limit_to_this_repo(table):
-    path = '/work/dev/animation-tools/source/extensions'
+    path = f'{getcwd()}/source/extensions'
     local_extensions = get_local_extensions(path)
     limited = [row for row in table if row['name'] in local_extensions]
     return limited
@@ -205,11 +205,15 @@ def print_remote_extension(pattern, show_other_devs, all_versions, every_extensi
 def print_local_extension(pattern, show_other_devs, all_versions, every_extension):
     import glob
     import toml
-    path = '/work/dev/animation-tools/source/extensions/**/extension.toml'
+    path = f'{getcwd()}/source/extensions/**/extension.toml'
+    path = f'{getcwd()}/**/extension.toml'
     table = []
     for file in glob.iglob(path, recursive=True):
         data = toml.load(file)
-        name = [i['name'] for i in data['python']['module'] if '.tests' not in i['name']]
+        try:
+            name = [i['name'] for i in data['python']['module'] if '.tests' not in i['name']]
+        except KeyError as e:
+            continue
 
         if len(name) == 0:
             # import json
@@ -253,13 +257,17 @@ parser.add_argument('-o', '--show-other-devs', action='store_true', help='Show a
 parser.add_argument('-a', '--all-versions', action='store_true', help='Show all versions')
 parser.add_argument('-e', '--every-extension', action='store_true', help='Show all extension')
 
+
+print(sys.argv)
 args = parser.parse_args()
 
 
 def main():
+    print('# REMOTE #')
     print_remote_extension(args.pattern, args.show_other_devs, args.all_versions,
                            args.every_extension)
     print('#' * 40)
+    print('# LOCAL #')
     print_local_extension(args.pattern, args.show_other_devs, args.all_versions,
                           args.every_extension)
 

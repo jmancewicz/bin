@@ -85,7 +85,7 @@ def main():
     parser.add_argument('paths', type=str, nargs='*', help='paths')
 
     parser.add_argument('-n', '--dry-run', action='store_true', help='dry-run')
-    parser.add_argument('-d', '--diff', action='store_true', help='dry-run')
+    parser.add_argument('-d', '--diff', action='store_true', help='diff')
 
     args = parser.parse_args()
 

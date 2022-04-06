@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import datetime
+import glob
 import json
 import os
 import re
@@ -64,6 +65,11 @@ args = parser.parse_args()
 def main():
     # extensions = get_extensions(args.extensions)
     extensions = args.extensions
+
+    ext_dir = 'source/extensions/'
+    extensions = [ext.replace(ext_dir, '') for e in extensions for ext in glob.glob(f'{ext_dir}{e}')]
+    print(extensions)
+    extensions = list(set(extensions))
 
     extensions = sorted(extensions)
     if args.bump:

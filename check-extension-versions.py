@@ -7,7 +7,8 @@ from termcolor import colored
 import toml
 
 CACHE_PATH = '/home/jmancewicz/.cache/ov/exts'
-LOCAL_PATH = 'source'
+# LOCAL_PATH = 'source'
+LOCAL_PATH = '.'
 
 
 def main():
