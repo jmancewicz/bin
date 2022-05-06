@@ -11,6 +11,7 @@ output = subprocess.check_output(['git', 'ls-files']).decode("utf-8").strip('\n'
 
 current_time = time.time()
 for file in output:
-    delta_time = current_time - os.path.getmtime(file)
-    if delta_time < n_seconds:
-        print(file)
+    if os.path.exists(file):
+        delta_time = current_time - os.path.getmtime(file)
+        if delta_time < n_seconds:
+            print(file)

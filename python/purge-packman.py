@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import shutil
 import os
+import glob
 
 
 def purge(repo_dir, build_dirs):
@@ -32,6 +33,7 @@ def df():
 
 
 def rmdir(path):
+    # return
     for root, dirs, files in os.walk(path, topdown=False):
         for name in files:
             os.remove(os.path.join(root, name))
@@ -45,11 +47,7 @@ def rmdir(path):
 
 
 def get_filtered_paths(repo_paths, real_paths):
-    filtered_paths = []
-    for repo_path in repo_paths:
-        if not dir_is_used(repo_path, real_paths):
-            filtered_paths.append(repo_path)
-    return filtered_paths
+    return [repo_path for repo_path in repo_paths if not dir_is_used(repo_path, real_paths)]
 
 
 def dir_is_used(dir_name, real_paths):
@@ -60,15 +58,8 @@ def dir_is_used(dir_name, real_paths):
 
 
 def get_dirs(dir_name):
-    paths = []
-    for name in os.listdir(dir_name):
-        path = os.path.join(dir_name, name)
-        if os.path.isdir(path):
-            for sub_name in os.listdir(path):
-                sub_path = os.path.join(path, sub_name)
-                if os.path.isdir(sub_path):
-                    paths.append(sub_path)
-
+    paths = glob.glob(f'{dir_name}/*/*')
+    paths = list(filter(lambda x: os.path.isdir(x), paths))
     return sorted(paths)
 
 
@@ -94,10 +85,10 @@ def main():
     build_dirs = [
         '/work/dev/animation-tools/_build/',
         '/work/dev/animation-tools/_repo/',
-        '/work/dev/kit-anim-tools/kit/_build/',
-        '/work/dev/kit-anim-tools/kit/_repo/',
-        '/work/dev/kit-gpu-interop/kit/_build/',
-        '/work/dev/kit-gpu-interop/kit/_repo/',
+        '/work/dev/kit-animation-tools/*/_build/',
+        '/work/dev/kit-animation-tools/*/_repo/',
+        '/work/dev/kit-particle-system/*/_build/',
+        '/work/dev/kit-particle-system/*/_repo/',
         '/work/dev/particle-system/_build/',
         '/work/dev/particle-system/_repo/',
     ]

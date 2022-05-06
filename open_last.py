@@ -76,7 +76,7 @@ def open_last(partial_name):
 
     root = os.getcwd()
     path = f"{root}/source/extensions"
-#    path = f"/work/usd"
+    # path = f"/work/usd"
     file = get_last_saved_file(path, partial_name)
 
     print('##', file)
@@ -89,19 +89,6 @@ def open_last(partial_name):
 
 
 def get_last_saved_file(path, partial_name):
-    """
-    Return the last saved usda file in path
-    :param path: search path
-    :return: last saved file
-    """
-
-#    if os.getcwd() == '/work/dev/kit-tokkio':
-#        return 'omniverse://ov-content/Projects/GTC_Spring2022/Avatar/Toy_Jensen/Toy_Jensen_GTC_Spring_22/assets/char_jensenToon/rigs/ov/tj_rig_v001.usd'
-#
-#    if os.getcwd() == '/work/dev/animation-tools':
-#        return 'omniverse://ov-content/Projects/GTC_Spring2022/Avatar/Toy_Jensen/Toy_Jensen_GTC_Spring_22/assets/char_jensenToon/rigs/ov/tj_rig_v001.usd'
-
-    # args = f"ls -1t {path}"
     args = fr"find {path} -name {partial_name}\*.usda -or -name {partial_name}\*.usd | xargs ls -1t"
 
     process = subprocess.Popen(args, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

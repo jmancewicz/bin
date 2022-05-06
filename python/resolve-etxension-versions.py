@@ -98,13 +98,8 @@ def get_source_kit_file(path):
     return kit_map[path]
 
 
-def get_matching_nodes(node: Node, nodes):
-    print('**', type(node))
-    print('**', node.ext.ext_name)
-    for n in nodes:
-        print(n.ext.ext_name, node.ext.ext_name)
-
-    return [n for n in nodes if n.ext.ext_name == node.ext.ext_name]
+def get_matching_nodes(ext: Ext, nodes):
+    return [n for n in nodes if n.ext.ext_name == ext.ext_name]
 
 
 def solve(kit_node, local_nodes, cached_nodes):
@@ -117,8 +112,10 @@ def solve(kit_node, local_nodes, cached_nodes):
         current_node = stack.pop()
         print(current_node)
         for dep in current_node.dependencies:
-            nodes = get_matching_nodes(current_node, local_nodes)
-            print(nodes)
+            nodes = get_matching_nodes(dep, local_nodes)
+            print(dep.ext_name, nodes)
+            for node in nodes:
+                print(node)
 
 
 def main():

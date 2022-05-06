@@ -37,20 +37,25 @@ def get_kit_dir():
     return d
 
 
+def print_system(cmd):
+    print(cmd)
+    # return 0
+    return os.system(cmd)
+
 def make_branch(kit_dir, branch_name, sha):
     import os
     os.chdir(kit_dir)
-    if os.system('pwd'):
+    if print_system('pwd'):
         return
-    if os.system('git remote update'):
+    if print_system('git remote update'):
         return
-    if os.system(f'git rev-parse --quiet {branch_name}') != 0:
-        os.system(f'git branch {branch_name} {sha}')
-    if os.system(f'git checkout {branch_name}'):
+    if print_system(f'git rev-parse --quiet {branch_name}') != 0:
+        print_system(f'git branch {branch_name} {sha}')
+    if print_system(f'git checkout {branch_name}'):
         return
-    if os.system('git apply patch'):
+    if print_system('git apply patch'):
         return
-    if os.system('pwd'):
+    if print_system('pwd'):
         return
 
 

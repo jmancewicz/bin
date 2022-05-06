@@ -99,6 +99,10 @@ function log_code_changes() {
 function log_build() {
   # Run in a subshell so the dir does not change
     echo "$@"
+
+    # set BUILD_NUMBER to disable -it in linbuild.sh
+    export BUILD_NUMBER=2112
+
     log_time "$@"
 
     status=$?

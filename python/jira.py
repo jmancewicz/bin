@@ -69,8 +69,8 @@ def get_issue_types():
     return None
 
 
-IN_CREATE = sys.argv[1] == 'create'
-IN_COMMENT = sys.argv[1] == 'comment'
+IN_CREATE = len(sys.argv) > 1 and sys.argv[1] == 'create'
+IN_COMMENT = len(sys.argv) > 1 and sys.argv[1] == 'comment'
 
 
 class argList(list):
