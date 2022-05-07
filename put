@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 
 import os
-
-import sys
+import socket
 import subprocess
+import sys
+
+local_host = socket.gethostname()
+print(local_host)
+remote_host = 'damien' if local_host != 'damien' else 'bytor'
 
 pwd = os.getcwd()
-remote_host = 'damien'
 
 for local_file in sys.argv[1:]:
 

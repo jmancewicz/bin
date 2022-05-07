@@ -50,7 +50,7 @@ def add_result_to_db(db_file, download_result, upload_result, ping_result):
     con.close()
 
 
-def plot_db(db_file):
+def plot_db(db_file, bins):
     date, download, ping, upload = get_data_from_db(db_file)
     print(f'There are {len(date)} entries.')
 
@@ -60,28 +60,36 @@ def plot_db(db_file):
     x_min = 0
     x_max = np.max(download)
 
-    fig, axs = plt.subplots(4, 1)
-    axs[0].hist(download, bins=50, range=(x_min, x_max))
-    axs[1].hist(upload, bins=50, range=(x_min, x_max))
-    axs[2].hist(ping, bins=50)
+    p_min = 0
+    p_max = np.max(ping)
 
-    secs = mdate.epoch2num(date)
-    print(date)
-    print(secs)
+    do_time_plot = False
+    number_of_plots = 3 + do_time_plot
 
-    axs[3].plot_date(secs, download, linestyle='solid', marker='None')
-    axs[3].plot_date(secs, upload, linestyle='solid', marker='None')
+    fig, axs = plt.subplots(number_of_plots, 1, figsize=(10, 2.5 * number_of_plots))
+    axs[0].set_title('Download (Mb/s)')
+    axs[1].set_title('Upload (Mb/s)')
+    axs[2].set_title('Ping (ms)')
+    axs[0].hist(download, bins=bins, range=(x_min, x_max))
+    axs[1].hist(upload, bins=bins, range=(x_min, x_max))
+    axs[2].hist(ping, bins=bins, range=(p_min, p_max))
 
-    # Choose your xtick format string
-    date_fmt = '%d-%m-%y %H:%M:%S'
-    date_fmt = '%m-%d-%y %H:%M'
+    if do_time_plot:
+        secs = mdate.epoch2num(date)
 
-    # Use a DateFormatter to set the data to the correct format.
-    date_formatter = mdate.DateFormatter(date_fmt)
-    axs[3].xaxis.set_major_formatter(date_formatter)
+        axs[3].plot_date(secs, download, linestyle='solid', marker='None')
+        axs[3].plot_date(secs, upload, linestyle='solid', marker='None')
 
-    # Sets the tick labels diagonal so they fit easier.
-    fig.autofmt_xdate()
+        # Choose your xtick format string
+        date_fmt = '%d-%m-%y %H:%M:%S'
+        date_fmt = '%m-%d-%y %H:%M'
+
+        # Use a DateFormatter to set the data to the correct format.
+        date_formatter = mdate.DateFormatter(date_fmt)
+        axs[3].xaxis.set_major_formatter(date_formatter)
+
+        # Sets the tick labels diagonal so they fit easier.
+        fig.autofmt_xdate()
 
     plt.show()
 
@@ -113,6 +121,7 @@ if __name__ == '__main__':
     parser.add_argument('pattern', nargs='?', help='Partial extension name')
     parser.add_argument('-a', '--add-speedtest', action='store_true', help='Add test to db')
     parser.add_argument('-p', '--plot-db', action='store_true', help='Plot the db')
+    parser.add_argument('-b', '--bins', type=int, help='number of bins', default=50)
 
     args = parser.parse_args()
 
@@ -120,4 +129,4 @@ if __name__ == '__main__':
     if args.add_speedtest:
         add_speedtest_to_db(db_file)
     if args.plot_db:
-        plot_db(db_file)
+        plot_db(db_file, args.bins)
