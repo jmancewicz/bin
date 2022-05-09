@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 
+import argparse
+import sqlite3
+import time
+
+import matplotlib.dates as mdate
+import matplotlib.pyplot as plt
 # pip3 install speedtest-cli
 import numpy as np
 import speedtest
-import sqlite3
-import time
-import matplotlib.pyplot as plt
-import matplotlib.dates as mdate
-import argparse
+from dateutil import tz
 
 
 def get_speedtest_results():
@@ -19,15 +21,15 @@ def get_speedtest_results():
     print(f'Found {best["host"]} in {best["country"]}')
 
     print('Performing download test')
-    download_result = test.download()
+    download = test.download()
     print('Performing upload test')
-    upload_result = test.upload()
-    ping_result = test.results.ping
+    upload = test.upload()
+    ping = test.results.ping
 
-    return download_result, upload_result, ping_result
+    return download, upload, ping
 
 
-def add_result_to_db(db_file, download_result, upload_result, ping_result):
+def add_result_to_db(db_file, download, upload, ping):
     con = sqlite3.connect(db_file)
 
     cur = con.cursor()
@@ -39,8 +41,8 @@ def add_result_to_db(db_file, download_result, upload_result, ping_result):
                    (date int, download real, upload real, ping real)''')
 
     # Insert a row of data
-    cur.execute(f"INSERT INTO speedtest VALUES ({epoch_time},{download_result},{upload_result}"
-                f",{ping_result})")
+    cur.execute(f"INSERT INTO speedtest VALUES ({epoch_time},{download},{upload}"
+                f",{ping})")
 
     # Save (commit) the changes
     con.commit()
@@ -50,12 +52,9 @@ def add_result_to_db(db_file, download_result, upload_result, ping_result):
     con.close()
 
 
-def plot_db(db_file, bins):
+def plot_db(db_file, bins, time_plot):
     date, download, ping, upload = get_data_from_db(db_file)
     print(f'There are {len(date)} entries.')
-
-    download = np.array(download) / 1024 / 1024
-    upload = np.array(upload) / 1024 / 1024
 
     x_min = 0
     x_max = np.max(download)
@@ -63,8 +62,7 @@ def plot_db(db_file, bins):
     p_min = 0
     p_max = np.max(ping)
 
-    do_time_plot = False
-    number_of_plots = 3 + do_time_plot
+    number_of_plots = 3 + time_plot
 
     fig, axs = plt.subplots(number_of_plots, 1, figsize=(10, 2.5 * number_of_plots))
     axs[0].set_title('Download (Mb/s)')
@@ -74,7 +72,7 @@ def plot_db(db_file, bins):
     axs[1].hist(upload, bins=bins, range=(x_min, x_max))
     axs[2].hist(ping, bins=bins, range=(p_min, p_max))
 
-    if do_time_plot:
+    if time_plot:
         secs = mdate.epoch2num(date)
 
         axs[3].plot_date(secs, download, linestyle='solid', marker='None')
@@ -85,7 +83,8 @@ def plot_db(db_file, bins):
         date_fmt = '%m-%d-%y %H:%M'
 
         # Use a DateFormatter to set the data to the correct format.
-        date_formatter = mdate.DateFormatter(date_fmt)
+        tzinfo = tz.gettz('US/Pacific')
+        date_formatter = mdate.DateFormatter(date_fmt, tz=tzinfo)
         axs[3].xaxis.set_major_formatter(date_formatter)
 
         # Sets the tick labels diagonal so they fit easier.
@@ -107,13 +106,30 @@ def get_data_from_db(db_file):
         upload.append(row[2])
         ping.append(row[3])
     con.close()
+
+    download = np.array(download) / 1024 / 1024
+    upload = np.array(upload) / 1024 / 1024
     return date, download, ping, upload
 
 
 def add_speedtest_to_db(db_file):
+    download, upload, ping = get_speedtest_results()
+    add_result_to_db(db_file, download, upload, ping)
 
-    download_result, upload_result, ping_result = get_speedtest_results()
-    add_result_to_db(db_file, download_result, upload_result, ping_result)
+
+def print_speedtest():
+    download, upload, ping = get_speedtest_results()
+    download = np.array(download) / 1024 / 1024
+    upload = np.array(upload) / 1024 / 1024
+    print(f'Download {download} (Mb/s), Upload {upload} (Mb/s), Ping {ping} (ms)')
+    pass
+
+
+def print_latest_speedtest(db_file):
+    date, download, ping, upload = get_data_from_db(db_file)
+    print(f'There are {len(date)} entries.')
+    print(
+        f'Download {download[-1]:.2f} (Mb/s), Upload {upload[-1]:.2f} (Mb/s), Ping {ping[-1]:.2f} (ms)')
 
 
 if __name__ == '__main__':
@@ -122,11 +138,15 @@ if __name__ == '__main__':
     parser.add_argument('-a', '--add-speedtest', action='store_true', help='Add test to db')
     parser.add_argument('-p', '--plot-db', action='store_true', help='Plot the db')
     parser.add_argument('-b', '--bins', type=int, help='number of bins', default=50)
+    parser.add_argument('-t', '--time-plot', action='store_true', help='Add time-plot')
 
     args = parser.parse_args()
 
     db_file = '/home/jmancewicz/bin/python/speedtest.db'
     if args.add_speedtest:
         add_speedtest_to_db(db_file)
-    if args.plot_db:
-        plot_db(db_file, args.bins)
+    elif args.plot_db:
+        plot_db(db_file, args.bins, args.time_plot)
+    else:
+        print_latest_speedtest(db_file)
+        # print_speedtest()
