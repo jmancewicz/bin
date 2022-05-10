@@ -11,6 +11,9 @@ import numpy as np
 import speedtest
 from dateutil import tz
 
+import datetime
+import pytz
+
 
 def get_speedtest_results():
     test = speedtest.Speedtest()
@@ -73,24 +76,38 @@ def plot_db(db_file, bins, time_plot):
     axs[2].hist(ping, bins=bins, range=(p_min, p_max))
 
     if time_plot:
-        secs = mdate.epoch2num(date)
+        days = mdate.epoch2num(date)
+        days = adjust_for_time_zone(days)
 
-        axs[3].plot_date(secs, download, linestyle='solid', marker='None')
-        axs[3].plot_date(secs, upload, linestyle='solid', marker='None')
+        # Add grey spans to mark days
+        for day in range(int(np.floor(days[0])), int(np.floor(days[-1] + 1)), 2):
+            axs[3].axvspan(day, day + 1, facecolor='grey', alpha=0.2)
+
+        axs[3].plot_date(days, download, linestyle='solid', marker='None')
+        axs[3].plot_date(days, upload, linestyle='solid', marker='None')
 
         # Choose your xtick format string
         date_fmt = '%d-%m-%y %H:%M:%S'
-        date_fmt = '%m-%d-%y %H:%M'
+        date_fmt = '%m-%d-%y'
 
         # Use a DateFormatter to set the data to the correct format.
         tzinfo = tz.gettz('US/Pacific')
-        date_formatter = mdate.DateFormatter(date_fmt, tz=tzinfo)
+        print(tzinfo)
+        # date_formatter = mdate.DateFormatter(date_fmt, tz=tzinfo)
+        date_formatter = mdate.DateFormatter(date_fmt)
         axs[3].xaxis.set_major_formatter(date_formatter)
 
         # Sets the tick labels diagonal so they fit easier.
         fig.autofmt_xdate()
 
     plt.show()
+
+
+def adjust_for_time_zone(days):
+    pacific_now = datetime.datetime.now(pytz.timezone('US/Pacific'))
+    days_offset = pacific_now.utcoffset().total_seconds() / 60 / 60 / 24
+    days += days_offset
+    return days
 
 
 def get_data_from_db(db_file):

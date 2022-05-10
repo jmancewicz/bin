@@ -53,8 +53,8 @@ def make_branch(kit_dir, branch_name, sha):
         print_system(f'git branch {branch_name} {sha}')
     if print_system(f'git checkout {branch_name}'):
         return
-    if print_system('git apply patch'):
-        return
+#    if print_system('git apply patch'):
+#        return
     if print_system('pwd'):
         return
 

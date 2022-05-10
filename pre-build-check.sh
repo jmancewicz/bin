@@ -41,5 +41,5 @@ function check {
   return 0
 }
 
+purge
 check
-#purge
