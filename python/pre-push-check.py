@@ -142,6 +142,9 @@ def check_version_bumped(ext, reference_branch):
 
     old = get_file_text(reference_branch, file)
     old = toml.loads(old)
+    if 'package' not in old.keys():
+        return False
+
     old_version = old['package']['version']
 
     new = get_file_text('HEAD', file)
@@ -149,12 +152,12 @@ def check_version_bumped(ext, reference_branch):
     new_version = new['package']['version']
 
     if new_version == old_version:
-        print(colored(f'Version in {file} is not updated.', 'red'))
-        ask_to_edit(file)
-        return 1
+        print(colored(f'Version in {file} is not updated ({old_version}) ({new_version}).', 'red'))
+        ask_to_bump(file, new_version)
+        return True
     else:
         print(f'Version for {ext} from {old_version} to {new_version}.')
-    return 0
+    return False
 
 
 def get_file_text(branch, file):
@@ -186,8 +189,30 @@ def check_file_in_files(ext, file, files) -> int:
 def ask_to_edit(file):
     print(f'    Would you like to edit {file} y/N')
     ch = get_char()
-    if ch == 'y' or ch == 'Y':
+    if ch.lower() == 'y':
         edit_file(file)
+
+
+def ask_to_bump(file, version):
+    print(f'    Would you like to bump {file} {version} m/t/N')
+    ch = get_char()
+    if ch.lower() in ['m', 't']:
+        bump_version(file, version, ch)
+
+
+def bump_version(file, version, which):
+    index = 1 if which == 'm' else 2
+    new_version = [int(x) for x in version.split('.')]
+    new_version[index] += 1
+    new_version = [str(x) for x in new_version]
+    new_version = '.'.join(new_version)
+
+    with open(file) as fp:
+        print(f'Bump {version} to {new_version}.')
+        text = fp.read()
+        text = text.replace(version, new_version)
+    with open(file, 'w') as fp:
+        fp.write(text)
 
 
 def get_char():
@@ -290,6 +315,8 @@ def list_ogn_changes(reference_branch) -> bool:
     changed = False
     for ogn_file in ogn_files:
         old = get_file_text(reference_branch, ogn_file)
+        if len(old) == 0:
+            return True
         old = json.loads(old)
         old = flatten_json(old)
 

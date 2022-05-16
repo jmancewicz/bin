@@ -15,7 +15,7 @@ function purge {
   ret=0
   for DIR in source/extensions/*
   do
-    files=$(find $DIR -type f '!' -name \*.pyc)
+    files=$(find $DIR -type f '!' \( -name \*.pyc -or -name \*.so \) )
     if [[ "$files" == "" ]]; then
         echo "Removing $DIR"
         rm -rf $DIR
