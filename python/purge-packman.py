@@ -2,18 +2,18 @@
 import shutil
 import os
 import glob
-
+import math
 
 def purge(repo_dir, build_dirs):
     real_paths = get_links_as_real_paths_for(build_dirs)
     repo_paths = get_dirs(repo_dir)
     filtered_paths = get_filtered_paths(repo_paths, real_paths)
 
-    df0 = df()
+    df0 = df(repo_dir)
     for path in filtered_paths:
         print(f'Delete {path}')
         rmdir(path)
-    df1 = df()
+    df1 = df(repo_dir)
 
     print_df_diff(df0, df1)
 
@@ -23,12 +23,12 @@ def print_df_diff(df0, df1):
     diff_gb = (df0.used - df1.used) / 1024 ** 3
     used_gb = df1.used / 1024 ** 3
     free_gb = df1.free / 1024 ** 3
-    print(f'Total {total_gb:.2f} GB, Diff {diff_gb:.2f} GB, Used {used_gb:.2f} GB, '
-          f'Free {free_gb:.2f} GB')
+    used_percent = round(df1.used/df1.total*100)
+    print(f'Total {total_gb:.2f} GB, Diff {diff_gb:.2f} GB, Used {used_gb:.2f} GB {used_percent}%, Free {free_gb:.2f} GB')
 
 
-def df():
-    stat = shutil.disk_usage('.')
+def df(repo_dir):
+    stat = shutil.disk_usage(repo_dir)
     return stat
 
 

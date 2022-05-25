@@ -39,7 +39,7 @@ def get_kit_dir():
 
 def print_system(cmd):
     print(cmd)
-    # return 0
+    # return 1 if 'rev-parse' in cmd else 0
     return os.system(cmd)
 
 def make_branch(kit_dir, branch_name, sha):

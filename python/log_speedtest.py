@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import datetime
 import sqlite3
 import time
 
@@ -8,11 +9,9 @@ import matplotlib.dates as mdate
 import matplotlib.pyplot as plt
 # pip3 install speedtest-cli
 import numpy as np
+import pytz
 import speedtest
 from dateutil import tz
-
-import datetime
-import pytz
 
 
 def get_speedtest_results():
@@ -55,15 +54,21 @@ def add_result_to_db(db_file, download, upload, ping):
     con.close()
 
 
+def moving_average(x, w):
+    return np.convolve(x, np.ones(w), 'valid') / w
+
+
 def plot_db(db_file, bins, time_plot):
     date, download, ping, upload = get_data_from_db(db_file)
     print(f'There are {len(date)} entries.')
 
     x_min = 0
     x_max = np.max(download)
+    x_max = 100
 
     p_min = 0
     p_max = np.max(ping)
+    p_max = 100
 
     number_of_plots = 3 + time_plot
 
@@ -84,7 +89,12 @@ def plot_db(db_file, bins, time_plot):
             axs[3].axvspan(day, day + 1, facecolor='grey', alpha=0.2)
 
         axs[3].plot_date(days, download, linestyle='solid', marker='None')
-        axs[3].plot_date(days, upload, linestyle='solid', marker='None')
+        # axs[3].plot_date(days, upload, linestyle='solid', marker='None')
+
+        span = 40
+        download_average = moving_average(download, span)
+        days_average = moving_average(days, span)
+        axs[3].plot_date(days_average, download_average, linestyle='solid', marker='None')
 
         # Choose your xtick format string
         date_fmt = '%d-%m-%y %H:%M:%S'

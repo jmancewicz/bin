@@ -18,7 +18,7 @@ def main(patch_file):
         with open(file_name, 'w') as fp:
             fp.writelines(partial)
 
-        continue
+        # continue
         if os.system(f'git apply {file_name}') == 0:
             os.remove(file_name)
 

@@ -40,7 +40,7 @@ def get_text(wm_class, command, icon_file):
     Type=Application
     Categories=Development;Graphics;
     StartupNotify=true    
-    StartupWMClass={wm_class}
+    StartupWMClass="{wm_class}"
     """
     return text
 
@@ -62,6 +62,11 @@ def main():
     # wm_class = "Animation Tools | Kit 104.0+master.82202.2af9c3c7.tc"
     # pid = '756035'
     command = get_command_from_pid(pid)
+
+    if 'kit/kit' not in command:
+        print(f'{command} does not look like a kit command')
+        return
+
     file_name = get_file_name(wm_class)
 
     text = get_text(wm_class, command, ICON_FILE)
@@ -70,7 +75,8 @@ def main():
     with open(file_name, 'w') as fp:
         fp.write(text)
 
+    restart_gui()
+
 
 if __name__ == '__main__':
-    # main()
-    restart_gui()
+    main()
