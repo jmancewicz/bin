@@ -58,8 +58,8 @@ def moving_average(x, w):
     return np.convolve(x, np.ones(w), 'valid') / w
 
 
-def plot_db(db_file, bins, time_plot):
-    date, download, ping, upload = get_data_from_db(db_file)
+def plot_db(db_file, bins, time_plot, look_back_days):
+    date, download, ping, upload = get_data_from_db(db_file, look_back_days)
     print(f'There are {len(date)} entries.')
 
     x_min = 0
@@ -120,14 +120,16 @@ def adjust_for_time_zone(days):
     return days
 
 
-def get_data_from_db(db_file):
+def get_data_from_db(db_file, look_back_days):
+    look_back_time = int(time.time()) - look_back_days * 24 * 60 * 60
+
     con = sqlite3.connect(db_file)
     cur = con.cursor()
     date = []
     download = []
     upload = []
     ping = []
-    for row in cur.execute('SELECT * FROM speedtest ORDER BY date'):
+    for row in cur.execute(f'SELECT * FROM speedtest WHERE date > {look_back_time} ORDER BY date'):
         date.append(row[0])
         download.append(row[1])
         upload.append(row[2])
@@ -153,7 +155,7 @@ def print_speedtest():
 
 
 def print_latest_speedtest(db_file):
-    date, download, ping, upload = get_data_from_db(db_file)
+    date, download, ping, upload = get_data_from_db(db_file, 365)
     print(f'There are {len(date)} entries.')
     print(
         f'Download {download[-1]:.2f} (Mb/s), Upload {upload[-1]:.2f} (Mb/s), Ping {ping[-1]:.2f} (ms)')
@@ -166,6 +168,8 @@ if __name__ == '__main__':
     parser.add_argument('-p', '--plot-db', action='store_true', help='Plot the db')
     parser.add_argument('-b', '--bins', type=int, help='number of bins', default=50)
     parser.add_argument('-t', '--time-plot', action='store_true', help='Add time-plot')
+    parser.add_argument('-l', '--look-back-days', type=int, default=365,
+                        help='Number of days to look back')
 
     args = parser.parse_args()
 
@@ -173,7 +177,7 @@ if __name__ == '__main__':
     if args.add_speedtest:
         add_speedtest_to_db(db_file)
     elif args.plot_db:
-        plot_db(db_file, args.bins, args.time_plot)
+        plot_db(db_file, args.bins, args.time_plot, args.look_back_days)
     else:
         print_latest_speedtest(db_file)
         # print_speedtest()
