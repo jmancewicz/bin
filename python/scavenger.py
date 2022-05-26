@@ -12,7 +12,8 @@ def decorator_fun(func):
 
     def inner(*args, **kwargs):
         with open(scavenger_file_name, 'a+') as fp:
-            fp.write(f'{func.__name__}\n')
+            # fp.write(f'{func.__name__}\n')
+            fp.write(f'{func.__qualname__}\n')
         return func(*args, **kwargs)
 
     return inner
@@ -35,21 +36,39 @@ def copy_file(file_name):
             lines.append(line)
 
     tmp_file = f'/tmp/scavenger.py'
-    tmp_file = f'/home/jmancewicz/bin/python/_tmp_scavenger.py'
+    # tmp_file = f'/home/jmancewicz/bin/python/_tmp_scavenger.py'
     with open(tmp_file, 'w') as fp:
         fp.writelines(lines)
 
     return tmp_file
 
 
-def get_defs(file_name):
+def get_defs_and_classes(file_name):
     defs = set()
+    classes = set()
+    scope = []
     with open(file_name) as fp:
         for line in fp.readlines():
-            m = re.match(r'^\s*def\s+(\w+)', line)
+            m = re.match(r'^(\s*)(def|class)\s+(\w+)', line)
+
             if m:
-                defs.add(m.group(1))
-    return defs
+                depth = len(m.group(1)) / 4
+                def_class = m.group(2)
+                name = m.group(3)
+
+                while len(scope) > depth:
+                    scope.pop()
+
+                qual_name = '.'.join(scope + [name])
+
+                if def_class == 'def':
+                    defs.add(qual_name)
+                    scope.append(f'{m.group(3)}.<locals>')
+                else:
+                    classes.add(qual_name)
+                    scope.append(m.group(3))
+
+    return defs, classes
 
 
 def get_used(file_name):
@@ -58,6 +77,15 @@ def get_used(file_name):
         for line in fp.readlines():
             used.add(line.strip('\n'))
     return used
+
+
+def banner(text):
+    text = f' {text} '
+    text_width = len(text)
+    width = 80
+    left = (width - text_width) // 2
+    right = width - left - text_width
+    return f'{"#" * left}{text}{"#" * right}'
 
 
 def main():
@@ -70,11 +98,18 @@ def main():
     tmp_file = copy_file(script)
     os.system(f'python3 {tmp_file} {" ".join(args)}')
 
-    defs = get_defs(script)
+    defs, classes = get_defs_and_classes(script)
     used = get_used(scavenger_file_name)
-    print(defs)
-    print(used)
+    used.update(set([x.split('.')[0] for x in used]))
     unused = defs.difference(used)
+
+    print(banner('defs'))
+    print('\n'.join(defs))
+
+    print(banner('used'))
+    print('\n'.join(used))
+
+    print(banner('unused'))
     print('\n'.join(unused))
 
 
