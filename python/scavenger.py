@@ -47,8 +47,9 @@ def get_defs_and_classes(file_name):
     defs = set()
     classes = set()
     scope = []
+    line_numbers = {}
     with open(file_name) as fp:
-        for line in fp.readlines():
+        for line_number, line in enumerate(fp.readlines()):
             m = re.match(r'^(\s*)(def|class)\s+(\w+)', line)
 
             if m:
@@ -68,7 +69,8 @@ def get_defs_and_classes(file_name):
                     classes.add(qual_name)
                     scope.append(m.group(3))
 
-    return defs, classes
+                line_numbers[qual_name] = line_number
+    return defs, classes, line_numbers
 
 
 def get_used(file_name):
@@ -96,9 +98,12 @@ def main():
         os.unlink(scavenger_file_name)
 
     tmp_file = copy_file(script)
-    os.system(f'python3 {tmp_file} {" ".join(args)}')
+    status = os.system(f'python3 {tmp_file} {" ".join(args)}')
+    if status:
+        print(f'Execution exited with error code {status}')
+        return
 
-    defs, classes = get_defs_and_classes(script)
+    defs, classes, line_numbers = get_defs_and_classes(script)
     used = get_used(scavenger_file_name)
     used.update(set([x.split('.')[0] for x in used]))
     unused = defs.difference(used)
@@ -111,6 +116,17 @@ def main():
 
     print(banner('unused'))
     print('\n'.join(unused))
+
+    with open(script) as fp:
+        lines = fp.readlines()
+
+    for item in unused:
+        line_number = line_numbers[item]
+        print(line_number)
+        lines[line_number] = lines[line_number][:-1] + ' # TODO: Unused\n'
+
+    # with open(script, 'w') as fp:
+    #     fp.writelines(lines)
 
 
 if __name__ == '__main__':
