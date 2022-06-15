@@ -22,12 +22,16 @@ def main():
 
 def check_versions(local_versions_dict, cache_versions_dict):
     for local_ext, local_versions in local_versions_dict.items():
-        assert len(local_versions) == 1
+
+        if len(local_versions) != 1:
+            print(f'Bad number of local versions {local_ext} {len(local_versions)}')
+            print(local_versions)
+        # assert len(local_versions) == 1
 
         if local_ext in cache_versions_dict.keys():
             for cache_version in cache_versions_dict[local_ext]:
                 cmp = compare_version(local_versions[0], cache_version)
-                string = f'{local_ext} {local_versions[0]} {cmp} {cache_version}'
+                string = f'{local_ext} (local) {local_versions[0]} {cmp} (cache) {cache_version}'
                 if cmp == 'lesser':
                     print(colored(string, 'red'))
                 if cmp == 'equal':
@@ -70,7 +74,8 @@ def get_ext_versions(files):
     for ext, version in versions:
         if ext not in output.keys():
             output[ext] = []
-        output[ext].append(version)
+        if version not in output[ext]:
+            output[ext].append(version)
 
     return output
 
@@ -80,15 +85,16 @@ def get_ext_version(file_path):
     try:
         d = toml.load(file_path)
     except toml.decoder.TomlDecodeError as e:
-        print(file_path)
+        # print(f'Toml decoder error {file_path}')
         raise e
 
     if 'package' not in d.keys() or 'version' not in d['package']:
-        print(file_path)
+        # print(f'No version {file_path}')
         version = '__unknown__'
     else:
         version = d['package']['version']
 
+    print(file_path)
     path = file_path.split('/')
     ext_dir = path[-3]
     ext = re.sub(r'-\d.*', '', ext_dir)

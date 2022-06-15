@@ -3,6 +3,8 @@
 import subprocess
 
 ICON_FILE = '/home/jmancewicz/.local/share/omniverse/Kit/omniverse_256.png'
+#ICON_FILE = '/home/jmancewicz/.local/share/omniverse/Kit/omniverse_logo.svg'
+#ICON_FILE = 'omniverse.svg'
 APPS_DIR = '/home/jmancewicz/.local/share/applications'
 
 
@@ -72,6 +74,7 @@ def main():
     text = get_text(wm_class, command, ICON_FILE)
 
     print(file_name)
+    print(''.join(text))
     with open(file_name, 'w') as fp:
         fp.write(text)
 
