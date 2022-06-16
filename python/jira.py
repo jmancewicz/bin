@@ -42,7 +42,8 @@ def print_json(name, data):
 
 
 def get_priorities():
-    r = requests.get('https://nvidia-omniverse.atlassian.net/rest/api/2/priority', headers=HEADER)
+    url = 'https://nvidia-omniverse.atlassian.net/rest/api/2/priority'
+    r = requests.get(url, headers=HEADER)
     data = r.json()
     priorities = dict((d['name'].lower().replace('*', '').
                        replace(' - ', '-').replace(' ', '-'), d['id']) for d in
@@ -54,8 +55,8 @@ PRIORITY_MAP = get_priorities()
 
 
 def get_issue_types():
-    r = requests.get('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/createmeta',
-                     headers=HEADER)
+    url = 'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/createmeta'
+    r = requests.get(url, headers=HEADER)
     data = r.json()
     # print_json('CREATE', data)
 
@@ -109,6 +110,7 @@ parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?')
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
 parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
+parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
 
 args = parser.parse_args()
 
@@ -134,16 +136,16 @@ def print_link(key):
 
 
 def __get_my_issues__():
-    r = requests.get(
-        f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=assignee=currentuser()',
-        headers=HEADER)
+    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=assignee=currentuser()'
+    # url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=reporter=currentuser()'
+    r = requests.get(url, headers=HEADER)
     data = r.json()
     return data['issues']
 
 
 def get_account_id(key):
-    user_id_q = f"https://nvidia-omniverse.atlassian.net/rest/api/2/user/assignable/search?issueKey={key}"
-    response = requests.get(user_id_q, headers=HEADER)
+    url = f"https://nvidia-omniverse.atlassian.net/rest/api/2/user/assignable/search?issueKey={key}"
+    response = requests.get(url, headers=HEADER)
     data = response.json()
     # print_json('USER', data)
     for user in data:
@@ -152,13 +154,18 @@ def get_account_id(key):
     return None
 
 
-def assign_to_me(key):
+def assign_to_me(key, dry_run):
     print(f"Updating the assignee to {EMAIL} for {key}")
     account_id = get_account_id(key)
     if account_id is None:
         return
     assignee = {"fields": {"assignee": {"accountId": account_id}}}
     assignee_url = f"https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}"
+
+    if dry_run:
+        print(f'{assignee_url}, headers={HEADER}, data={json.dumps(assignee)}')
+        return
+
     response = requests.put(assignee_url, headers=HEADER, data=json.dumps(assignee))
     try:
         data = response.json()
@@ -167,23 +174,32 @@ def assign_to_me(key):
         pass
 
 
-def __assign_to_me__(keys):
+def __assign_to_me__(keys, dry_run):
     for key in keys:
-        assign_to_me(key)
+        assign_to_me(key, dry_run)
 
 
-def __create__(issue_type, summary, description):
+def __create__(issue_type, summary, description, dry_run):
     # "customfield_16630": "Product Area is required."
     # product_area_name = "Animation"
-    # product_area_id = 17785
-    product_area_name = "Terraform"
-    # product_area_id = 17689
+    # product_area_name = "Terraform"
+    product_area_name = "Kit"
+
+    # Product Development Cycle customfield_16709
+    product_development_cycle = 'Local Dev'
+
+    # Found IN customfield_16704
+    found_in = '-'
+
+    # Impact customfield_15702
+    impact = 'Medium'
 
     data = {
         "fields": {
             "project": {
                 "key": PROJECT_KEY
             },
+            "labels": ['Deformation-Pipeline'],
             "summary": summary,
             "description": description,
             "issuetype": {
@@ -191,27 +207,36 @@ def __create__(issue_type, summary, description):
             },
             "customfield_16630": {
                 "value": product_area_name
-            }
+            },
         }
     }
 
-    # print_json('CREATE', data)
-    r = requests.post('https://nvidia-omniverse.atlassian.net/rest/api/2/issue/',
-                      headers=HEADER,
-                      data=json.dumps(data))
-    data = r.json()
-    # data = {
-    #     "id": "922019",
-    #     "key": "OM-32843",
-    #     "self": "https://nvidia-omniverse.atlassian.net/rest/api/2/issue/922019"
-    # }
+    if issue_type == 'epic':
+        data['fields']['customfield_10006'] = summary
+    if issue_type == 'bug':
+        data['fields']['customfield_16704'] = {'value': found_in}
+        data['fields']['customfield_16709'] = {'value': product_development_cycle}
+        data['fields']['customfield_15702'] = {'value': product_development_cycle}
+
+    url = 'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/'
+    if dry_run:
+        # print_json('CREATE', data)
+        print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+    else:
+        r = requests.post(url, headers=HEADER, data=json.dumps(data))
+        data = r.json()
+        # data = {
+        #     "id": "922019",
+        #     "key": "OM-32843",
+        #     "self": "https://nvidia-omniverse.atlassian.net/rest/api/2/issue/922019"
+        # }
 
     print_json('CREATE', data)
 
     if 'key' in data.keys():
         key = data['key']
         print_link(key)
-        assign_to_me(key)
+        assign_to_me(key, dry_run)
 
 
 def list_issues(issues, all):
@@ -225,6 +250,7 @@ def list_issues(issues, all):
                 'key': issue['key'],
                 'summary': f['summary'][:max_summary_length],
                 'creator': f['creator']['displayName'],
+                'assignee': f['assignee']['displayName'],
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
                 # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
@@ -233,19 +259,38 @@ def list_issues(issues, all):
             }
         )
 
-    issues_list = [issue for issue in issues_list if all or ('Closed' not in issue['status'] and 'Archived' not in issue['status']) ]
+    issues_list = [issue for issue in issues_list if
+                   all or ('Closed' not in issue['status'] and 'Archived' not in issue['status'])]
 
     print_table(issues_list, get_issue_color)
 
+    for issue in issues:
+        if issue['key'] == 'OM-53912':
+            f = issue['fields']
+            for key, value in f.items():
+                print(key, value)
+
 
 def print_table(items_list, color_func=None):
+    if len(items_list) == 0:
+        return
+
     lengths = dict()
     for item in items_list:
         for key in item:
             if key not in lengths:
-                lengths[key] = []
+                lengths[key] = [len(key)]
             lengths[key].append(len(item[key]))
     lengths = dict([(key, max(lengths[key])) for key in lengths.keys()])
+
+    line = []
+    for key in items_list[0].keys():
+        length = len(key)
+        line.append(f'{key}{" " * (lengths[key] - length)}')
+    line = ' | '.join(line)
+    line = line.rstrip(' ')
+    print(line)
+
     for item in items_list:
         line = []
         for key in item.keys():
@@ -284,9 +329,9 @@ def __dump__():
 def get_transition_id(key, status):
     assert status in STATUS_MAP.keys()
 
-    r = requests.get(
-        f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions?expand=transitions.fields',
-        headers=HEADER)
+    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}' \
+          '/transitions?expand=transitions.fields'
+    r = requests.get(url, headers=HEADER)
     data = r.json()
     # print_json('PUT', data)
 
@@ -297,10 +342,13 @@ def get_transition_id(key, status):
     raise Exception(f'transition {to_status} not found')
 
 
-def __delete__(keys):
+def __delete__(keys, dry_run):
     for key in keys:
-        r = requests.delete(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-                            headers=HEADER)
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        if dry_run:
+            print(f'{url}, headers={HEADER}')
+            continue
+        r = requests.delete(url, headers=HEADER)
         data = r.json()
 
         print_json('DELETE', data)
@@ -315,22 +363,24 @@ def get_keys_from_branch():
     return m
 
 
-def __comment__(keys, comment):
+def __comment__(keys, comment, dry_run):
     data = {
         "body": comment
     }
 
     for key in keys:
-        r = requests.post(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/comment',
-                          headers=HEADER,
-                          data=json.dumps(data))
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/comment'
+        if dry_run:
+            print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+            continue
+        r = requests.post(url, headers=HEADER, data=json.dumps(data))
         # data = r.json()
         # print_json('COMMENT', data)
         print(f"Adding comment {comment} for {key}")
         print_link(key)
 
 
-def __priority__(keys, priority):
+def __priority__(keys, priority, dry_run):
     priority_id = PRIORITY_MAP[priority]
     data = {
         "fields": {
@@ -341,16 +391,18 @@ def __priority__(keys, priority):
     }
 
     for key in keys:
-        r = requests.put(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-                         headers=HEADER,
-                         data=json.dumps(data))
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        if dry_run:
+            print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+            continue
+        r = requests.put(url, headers=HEADER, data=json.dumps(data))
         print(f"Setting priority {priority} for {key}")
         print_link(key)
 
 
 def get_transitions(key):
-    r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions',
-                     headers=HEADER)
+    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions'
+    r = requests.get(url, headers=HEADER)
     data = r.json()
 
     transitions = dict((d['name'].lower().replace('*', '').
@@ -359,7 +411,7 @@ def get_transitions(key):
     return transitions
 
 
-def __status__(keys, status):
+def __status__(keys, status, dry_run):
     for key in keys:
         transitions = get_transitions(key)
         if status not in transitions.keys():
@@ -374,10 +426,11 @@ def __status__(keys, status):
             }
         }
 
-        requests.post(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue'
-                      f'/{key}/transitions',
-                      headers=HEADER,
-                      data=json.dumps(data))
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions'
+        if dry_run:
+            print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+            continue
+        requests.post(url, headers=HEADER, data=json.dumps(data))
         print(f"Setting status {status} for {key}")
         print_link(key)
 
@@ -404,8 +457,8 @@ def print_comments(comments):
 
 def __show__(keys):
     for key in keys:
-        r = requests.get(f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}',
-                         headers=HEADER)
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        r = requests.get(url, headers=HEADER)
         data = r.json()
         comments = data['fields']['comment']['comments']
         print_json('comments', comments)
@@ -433,18 +486,18 @@ def main():
     if args.action[0] == 'create':
         if not args.description:
             args.description = args.summary
-        __create__(args.issue_type, args.summary, args.description)
+        __create__(args.issue_type, args.summary, args.description, args.dry_run)
     if args.action[0] == 'delete':
-        __delete__(keys)
+        __delete__(keys, args.dry_run)
     if args.action[0] == 'update':
         if args.comment:
-            __comment__(keys, args.comment)
+            __comment__(keys, args.comment, args.dry_run)
         if args.priority:
-            __priority__(keys, args.priority)
+            __priority__(keys, args.priority, args.dry_run)
         if args.status:
-            __status__(keys, args.status)
+            __status__(keys, args.status, args.dry_run)
         if args.assign_to_me:
-            __assign_to_me__(keys)
+            __assign_to_me__(keys, args.dry_run)
     if args.action[0] == 'list':
         __list__(args.all)
     if args.action[0] == 'dump':
