@@ -90,7 +90,7 @@ def check_extension_exists(exts) -> int:
 
 def check_extension_keys(exts) -> int:
     required = {
-        'version': '101.0.0',
+        'version': '104.0.0',
         'title': 'TODO: add title',
         'category': 'Graph',
         'readme': 'docs/README.md',

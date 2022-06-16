@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import functools
 
 import requests
 from termcolor import colored
@@ -111,6 +112,7 @@ parser.add_argument('-d', '--description', type=str, nargs='?')
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
 parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
 parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
+parser.add_argument('-P', '--parent-key', type=str, nargs='?')
 
 args = parser.parse_args()
 
@@ -248,6 +250,7 @@ def list_issues(issues, all):
         issues_list.append(
             {
                 'key': issue['key'],
+                'parent': f['parent']['key'] if 'parent' in f.keys() else 'None',
                 'summary': f['summary'][:max_summary_length],
                 'creator': f['creator']['displayName'],
                 'assignee': f['assignee']['displayName'],
@@ -264,11 +267,42 @@ def list_issues(issues, all):
 
     print_table(issues_list, get_issue_color)
 
-    for issue in issues:
-        if issue['key'] == 'OM-53912':
-            f = issue['fields']
-            for key, value in f.items():
-                print(key, value)
+    # for issue in issues:
+    #     if issue['key'] == 'OM-53912':
+    #         f = issue['fields']
+    #         for key, value in f.items():
+    #             print(key, value)
+
+
+def cmp(x, y):
+    """
+    Replacement for built-in function cmp that was removed in Python 3
+
+    Compare the two objects x and y and return an integer according to
+    the outcome. The return value is negative if x < y, zero if x == y
+    and strictly positive if x > y.
+    """
+    return (x > y) - (x < y)
+
+
+def cmp_parent_key(a, b):
+    if a['parent'] == 'None' and b['parent'] == 'None':
+        return cmp(a['key'], b['key'])
+
+    if a['parent'] == 'None' and b['parent'] != 'None':
+        if a['key'] == b['parent']:
+            return -1
+        return cmp(a['key'], b['parent'])
+
+    if a['parent'] != 'None' and b['parent'] == 'None':
+        if a['parent'] == b['key']:
+            return 1
+        return cmp(a['parent'], b['key'])
+
+    if a['parent'] == b['parent']:
+        return cmp(a['key'], b['key'])
+
+    return cmp(a['parent'], b['parent'])
 
 
 def print_table(items_list, color_func=None):
@@ -290,6 +324,8 @@ def print_table(items_list, color_func=None):
     line = ' | '.join(line)
     line = line.rstrip(' ')
     print(line)
+
+    items_list = sorted(items_list, key=functools.cmp_to_key(cmp_parent_key))
 
     for item in items_list:
         line = []
@@ -400,6 +436,25 @@ def __priority__(keys, priority, dry_run):
         print_link(key)
 
 
+def __set_parent_key__(keys, parent_key, dry_run):
+    data = {
+        "fields": {
+            "parent": {
+                "key": parent_key
+            }
+        }
+    }
+
+    for key in keys:
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        if dry_run:
+            print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+            continue
+        r = requests.put(url, headers=HEADER, data=json.dumps(data))
+        print(f"Setting parent {parent_key} for {key}")
+        print_link(key)
+
+
 def get_transitions(key):
     url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}/transitions'
     r = requests.get(url, headers=HEADER)
@@ -498,6 +553,8 @@ def main():
             __status__(keys, args.status, args.dry_run)
         if args.assign_to_me:
             __assign_to_me__(keys, args.dry_run)
+        if args.parent_key:
+            __set_parent_key__(keys, args.parent_key, args.dry_run)
     if args.action[0] == 'list':
         __list__(args.all)
     if args.action[0] == 'dump':
