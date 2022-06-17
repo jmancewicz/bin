@@ -113,6 +113,9 @@ parser.add_argument('-a', '--all', action='store_true', help='list closed issues
 parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
 parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
 parser.add_argument('-P', '--parent-key', type=str, nargs='?')
+parser.add_argument('-C', '--children-of-keys', action='store_true', help='operate on children of '
+                                                                          '--keys')
+parser.add_argument('-R', '--recursive', action='store_true', help='include children of --keys')
 
 args = parser.parse_args()
 
@@ -137,12 +140,27 @@ def print_link(key):
     print(colored(f'https://nvidia-omniverse.atlassian.net/browse/{key}', 'cyan'))
 
 
+MY_ISSUES = None
+
+
 def __get_my_issues__():
+    global MY_ISSUES
+    if MY_ISSUES is not None:
+        print('USE CACHE')
+        return MY_ISSUES
+
     url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=assignee=currentuser()'
     # url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=reporter=currentuser()'
     r = requests.get(url, headers=HEADER)
     data = r.json()
+    MY_ISSUES = data['issues']
     return data['issues']
+
+
+def __get_my_keys__():
+    issues = __get_my_issues__()
+    keys = [issue['key'] for issue in issues]
+    return keys
 
 
 def get_account_id(key):
@@ -308,13 +326,17 @@ def cmp_parent_key(a, b):
 def print_table(items_list, color_func=None):
     if len(items_list) == 0:
         return
+    indent_text = '    '
+    indent = len(indent_text)
 
     lengths = dict()
     for item in items_list:
         for key in item:
             if key not in lengths:
                 lengths[key] = [len(key)]
-            lengths[key].append(len(item[key]))
+            extra = indent if key == 'summary' and item['parent'] != 'None' else 0
+            lengths[key].append(len(item[key]) + extra)
+
     lengths = dict([(key, max(lengths[key])) for key in lengths.keys()])
 
     line = []
@@ -330,8 +352,11 @@ def print_table(items_list, color_func=None):
     for item in items_list:
         line = []
         for key in item.keys():
-            length = len(item[key])
-            line.append(f'{item[key]}{" " * (lengths[key] - length)}')
+            text = (indent_text if key == 'summary' and item['parent'] != 'None' else '') \
+                   + item[key]
+
+            length = len(text)
+            line.append(f'{text}{" " * (lengths[key] - length)}')
         line = ' | '.join(line)
         line = line.rstrip(' ')
 
@@ -490,11 +515,33 @@ def __status__(keys, status, dry_run):
         print_link(key)
 
 
+def get_child_keys(keys):
+    my_issues = __get_my_issues__()
+    child_keys = []
+    for issue in my_issues:
+        if 'parent' in issue['fields'].keys() and issue['fields']['parent']['key'] in keys:
+            child_keys.append(issue['key'])
+    child_keys = sorted(child_keys)
+    return child_keys
+
+
 def get_keys(keys):
+    # From the branch name
     if keys is None:
         keys = get_keys_from_branch()
-    else:
-        keys = re.findall(fr'({PROJECT_KEY}-\d+)', keys)
+        return keys
+
+    # Parse range
+    m = re.match(fr'{PROJECT_KEY}-(\d+)-{PROJECT_KEY}-(\d+)', keys)
+    if m:
+        key1, key2 = m.groups()
+        keys = [f'{PROJECT_KEY}-{x}' for x in range(int(key1), int(key2) + 1)]
+        my_keys = __get_my_keys__()
+        keys = list(set(my_keys).intersection(set(keys)))
+        return keys
+
+    # Explicit list
+    keys = re.findall(fr'({PROJECT_KEY}-\d+)', keys)
     return keys
 
 
@@ -538,6 +585,12 @@ def __show__(keys):
 
 def main():
     keys = get_keys(args.keys)
+
+    if args.recursive:
+        keys += get_child_keys(keys)
+    elif args.children_of_keys:
+        keys = get_child_keys(keys)
+
     if args.action[0] == 'create':
         if not args.description:
             args.description = args.summary
