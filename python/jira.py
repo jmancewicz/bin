@@ -234,15 +234,16 @@ def __create__(issue_type, summary, description, dry_run):
     if issue_type == 'epic':
         data['fields']['customfield_10006'] = summary
     if issue_type == 'bug':
-        data['fields']['customfield_16704'] = {'value': found_in}
+        data['fields']['customfield_16704'] = [found_in]
         data['fields']['customfield_16709'] = {'value': product_development_cycle}
-        data['fields']['customfield_15702'] = {'value': product_development_cycle}
+        data['fields']['customfield_15702'] = {'value': impact}
 
     url = 'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/'
     if dry_run:
         # print_json('CREATE', data)
         print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
     else:
+        print_json('CREATE', data)
         r = requests.post(url, headers=HEADER, data=json.dumps(data))
         data = r.json()
         # data = {
