@@ -1,21 +1,20 @@
 import glob
 import os
+import shutil
 
 
 def find_activate():
     directory = os.path.realpath(os.getcwd())
-    while len(directory) > 1:
-        path = os.path.join(directory, 'venv', 'bin', 'activate')
-        if os.path.exists(path):
-            return path
-        directory = os.path.dirname(directory)
+    path = os.path.join(directory, 'venv', 'bin', 'activate')
+    if os.path.exists(path):
+        return path
     return None
 
 
 def find_python():
-    candidate = 'kit/_build/host-deps/python/python'
+    candidate = '_build/host-deps/python/python'
     if os.path.exists(candidate) and os.path.isfile(candidate):
-        return candidate
+        return os.path.realpath(candidate)
     return None
 
 
@@ -44,24 +43,44 @@ def find_paths():
     for root in roots:
         paths.extend(glob.glob(f'{root}/*'))
 
-
     return paths
+
+
+def remove_venv():
+    path = './venv'
+    if os.path.exists(path):
+        shutil.rmtree(path)
+
+
+def make_venv(python):
+    path = './venv'
+    os.system(f'virtualenv {path} -p {python}')
 
 
 def add_paths_to_venv(activate, paths):
     python_paths = ':'.join(paths)
     with open(activate, 'a') as fp:
+        print(f'Adding paths to {activate}')
         fp.write(f'export PYTHONPATH={python_paths}\n\n')
 
 
 def main():
-    activate = find_activate()
-    if activate is None:
-        print('No venv found in ancestors.')
-        return
     paths = find_paths()
     if len(paths) == 0:
         print('No paths found to add.')
+        return
+
+    python = find_python()
+    if python is None:
+        print('Can not find python for venv')
+        return
+
+    remove_venv()
+    make_venv(python)
+
+    activate = find_activate()
+    if activate is None:
+        print('No venv found in current directory.')
         return
 
     add_paths_to_venv(activate, paths)
