@@ -1,14 +1,11 @@
+#!/usr/bin/env python3
+
 import glob
 import os
 import shutil
+from sys import platform
 
-
-def find_activate():
-    directory = os.path.realpath(os.getcwd())
-    path = os.path.join(directory, 'venv', 'bin', 'activate')
-    if os.path.exists(path):
-        return path
-    return None
+mach = 'linux-x86_64' if platform.startswith('linux') else 'windows-x86_64'
 
 
 def find_site_packages():
@@ -39,17 +36,17 @@ def find_paths():
     cwd = os.path.realpath(os.getcwd())
 
     paths = []
-    paths.extend([
-        f'{cwd}/_build/linux-x86_64/release/kit/plugins/bindings-python',
-    ])
-
     roots = [
-        f'{cwd}/_build/linux-x86_64/release/kit/exts',
-        f'{cwd}/_build/linux-x86_64/release/kit/extscore',
-        f'{cwd}/_build/linux-x86_64/release/exts',
+        f'{cwd}/_build/{mach}/release/kit/exts',
+        f'{cwd}/_build/{mach}/release/kit/extscore',
+        f'{cwd}/_build/{mach}/release/exts',
     ]
     for root in roots:
         paths.extend(glob.glob(f'{root}/*'))
+
+    paths.extend([
+        f'{cwd}/_build/{mach}/release/kit/plugins/bindings-python',
+    ])
 
     return paths
 
@@ -65,28 +62,28 @@ def make_venv(python):
     os.system(f'virtualenv {path} -p {python}')
 
 
-def add_paths_to_venv(activate, paths):
-    python_paths = ':'.join(paths)
-    with open(activate, 'a') as fp:
-        print(f'Adding paths to {activate}')
-        fp.write(f'export PYTHONPATH={python_paths}\n\n')
-
-
 def make_links(site_packages, paths):
-    dirs = []
     for src in paths:
         if os.path.exists(src) and os.path.isdir(src):
-            basename = os.path.basename(src)
-            dst = os.path.join(site_packages, basename)
-            if not os.path.exists(dst):
-                os.symlink(src, dst)
 
-    # for path in paths:
-    #     for src in glob.glob(f'{path}/*'):
-    #         if os.path.exists(src) and os.path.isdir(src):
-    #             basename = os.path.basename(src)
-    #             dst = os.path.join(site_packages, basename)
-    #             print(src, dst)
+            inits = glob.glob(f'{src}/**/__init__.py', recursive=True)
+            for init in inits:
+                src_dir = os.path.dirname(init)
+                sub_dir = os.path.relpath(src_dir, src)
+
+                # usdrt is a sub dir of python. Let's remove python from that path
+                if sub_dir.startswith('python/'):
+                    sub_dir = sub_dir[7:]
+
+                dst_dir = os.path.join(site_packages, sub_dir)
+
+                if os.path.exists(dst_dir):
+                    continue
+                root = os.path.dirname(sub_dir)
+                root = os.path.join(site_packages, root)
+
+                os.makedirs(root, exist_ok=True)
+                os.symlink(src_dir, dst_dir)
 
 
 def main():
@@ -102,13 +99,6 @@ def main():
 
     remove_venv()
     make_venv(python)
-
-    activate = find_activate()
-    if activate is None:
-        print('No venv found in current directory.')
-        return
-
-    add_paths_to_venv(activate, paths)
 
     site_packages = find_site_packages()
     if site_packages is None:
