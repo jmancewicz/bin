@@ -149,7 +149,7 @@ def __get_my_issues__():
         print('USE CACHE')
         return MY_ISSUES
 
-    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=assignee=currentuser()'
+    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=assignee=currentuser() or reporter=currentuser()'
     # url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/search?jql=reporter=currentuser()'
     r = requests.get(url, headers=HEADER)
     data = r.json()
