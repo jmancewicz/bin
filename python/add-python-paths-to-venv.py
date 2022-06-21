@@ -11,6 +11,23 @@ def find_activate():
     return None
 
 
+def find_site_packages():
+    directory = os.path.realpath(os.getcwd())
+    root = os.path.join(directory, 'venv', 'lib')
+
+    paths = glob.glob(f'{root}/python*/site-packages')
+    if len(paths) == 1:
+        return paths[0]
+
+    if len(paths) > 1:
+        print('Too name site-packages')
+
+    if len(paths) == 0:
+        print('No site-packages found')
+
+    return None
+
+
 def find_python():
     candidate = '_build/host-deps/python/python'
     if os.path.exists(candidate) and os.path.isfile(candidate):
@@ -24,15 +41,6 @@ def find_paths():
     paths = []
     paths.extend([
         f'{cwd}/_build/linux-x86_64/release/kit/plugins/bindings-python',
-    ])
-
-    paths.extend([
-        '/home/jmancewicz/packman-repo/packman-common/6.42',
-        '/usr/local/lib/python',
-        '/home/jmancewicz/packman-repo/python/3.7.13-nv1-linux-x86_64/lib/python37.zip',
-        '/home/jmancewicz/packman-repo/python/3.7.13-nv1-linux-x86_64/lib/python3.7',
-        '/home/jmancewicz/packman-repo/python/3.7.13-nv1-linux-x86_64/lib/python3.7/lib-dynload',
-        '/home/jmancewicz/packman-repo/python/3.7.13-nv1-linux-x86_64/lib/python3.7/site-packages'
     ])
 
     roots = [
@@ -64,6 +72,23 @@ def add_paths_to_venv(activate, paths):
         fp.write(f'export PYTHONPATH={python_paths}\n\n')
 
 
+def make_links(site_packages, paths):
+    dirs = []
+    for src in paths:
+        if os.path.exists(src) and os.path.isdir(src):
+            basename = os.path.basename(src)
+            dst = os.path.join(site_packages, basename)
+            if not os.path.exists(dst):
+                os.symlink(src, dst)
+
+    # for path in paths:
+    #     for src in glob.glob(f'{path}/*'):
+    #         if os.path.exists(src) and os.path.isdir(src):
+    #             basename = os.path.basename(src)
+    #             dst = os.path.join(site_packages, basename)
+    #             print(src, dst)
+
+
 def main():
     paths = find_paths()
     if len(paths) == 0:
@@ -84,6 +109,13 @@ def main():
         return
 
     add_paths_to_venv(activate, paths)
+
+    site_packages = find_site_packages()
+    if site_packages is None:
+        print('Can not make links.')
+        return
+
+    make_links(site_packages, paths)
 
 
 if __name__ == '__main__':
