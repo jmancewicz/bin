@@ -32,11 +32,12 @@ def main(exts=[]):
 
     error = 0
     warning = 0
-    check_versions_bumped(exts, reference_branch)
-    error += check_icons_exist(exts)
-    error += check_previews_exist(exts)
-    warning += check_readmes_updated(exts, files)
-    warning += check_changelogs_updated(exts, files)
+    # error += check_versions_bumped(exts, reference_branch)
+    # error += check_icons_exist(exts)
+    # error += check_previews_exist(exts)
+    # warning += check_readmes_updated(exts, files)
+    # warning += check_changelogs_updated(exts)
+    error += check_version_change(exts)
 
     error += check_extension_exists(exts)
     error += check_extension_keys(exts)
@@ -48,43 +49,59 @@ def main(exts=[]):
     exit(error)
 
 
+def check_version_change(exts):
+    error = 0
+    for ext in exts:
+        file_name = get_extension_file_name(ext)
+        ext_version = get_version_from_extension_file('HEAD', file_name)
+
+        file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+        log_versions = get_versions_from_changelog('HEAD', file_name)
+
+        if ext_version not in log_versions:
+            print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
+            ask_to_edit(file_name)
+            error += 1
+    return error
+
+
 def check_icons_exist(exts) -> int:
     error = 0
     for ext in exts:
-        file = f'source/extensions/{ext}/data/icon.png'
-        error += check_file_exists(ext, file)
+        file_name = f'source/extensions/{ext}/data/icon.png'
+        error += check_file_name_exists(ext, file_name)
     return error
 
 
 def check_previews_exist(exts) -> int:
     error = 0
     for ext in exts:
-        file = f'source/extensions/{ext}/data/preview.png'
-        error += check_file_exists(ext, file)
+        file_name = f'source/extensions/{ext}/data/preview.png'
+        error += check_file_name_exists(ext, file_name)
     return error
 
 
 def check_readmes_updated(exts, files) -> int:
     warning = 0
     for ext in exts:
-        file = f'source/extensions/{ext}/docs/README.md'
-        warning += check_file_in_files(ext, file, files)
+        file_name = f'source/extensions/{ext}/docs/README.md'
+        warning += check_file_name_in_files(ext, file_name, files)
     return warning
 
 
 def check_changelogs_updated(exts, files) -> int:
     warning = 0
     for ext in exts:
-        file = f'source/extensions/{ext}/docs/CHANGELOG.md'
-        warning += check_file_in_files(ext, file, files)
+        file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+        warning += check_file_name_in_files(ext, file_name, files)
     return warning
 
 
 def check_extension_exists(exts) -> int:
     error = 0
     for ext in exts:
-        file = f'source/extensions/{ext}/config/extension.toml'
-        error += check_file_exists(ext, file)
+        file_name = f'source/extensions/{ext}/config/extension.toml'
+        error += check_file_name_exists(ext, file_name)
     return error
 
 
@@ -111,9 +128,9 @@ def check_extension_keys(exts) -> int:
     error = 0
     for ext in exts:
         ext_error = 0
-        file = get_extension_file(ext)
-        toml_file = toml.load(file)
-        package = toml_file['package']
+        file_name = get_extension_file_name(ext)
+        toml_file_name = toml.load(file_name)
+        package = toml_file_name['package']
         # print(sorted(package.keys()))
         for key in required.keys():
             if key not in package.keys():
@@ -121,7 +138,7 @@ def check_extension_keys(exts) -> int:
                 print(f'{key} = {quote(required[key])}'.replace("'", '"'))
                 ext_error += 1
         if ext_error:
-            ask_to_edit(file)
+            ask_to_edit(file_name)
         error += ext_error
     return error
 
@@ -137,81 +154,98 @@ def parse_version(version):
     return re.match(r'(\d+)\.(\d+)\.(\d+)', version).groups()
 
 
-def check_version_bumped(ext, reference_branch):
-    file = get_extension_file(ext)
+def get_version_from_extension_file(branch, file_name):
+    text = get_file_name_text(branch, file_name)
+    text = toml.loads(text)
+    if 'package' not in text.keys():
+        return None
+    version = text['package']['version']
+    return version
 
-    old = get_file_text(reference_branch, file)
-    old = toml.loads(old)
-    if 'package' not in old.keys():
+
+def get_versions_from_changelog(branch, file_name):
+    text = get_file_name_text(branch, file_name)
+    versions = re.findall(r'##\s*\[(\d+\.\d+\.\d+)]', text)
+    return versions
+
+
+def check_version_bumped(ext, reference_branch):
+    file_name = get_extension_file_name(ext)
+
+    old_version = get_version_from_extension_file(reference_branch, file_name)
+    if not old_version:
         return False
 
-    old_version = old['package']['version']
-
-    new = get_file_text('HEAD', file)
-    new = toml.loads(new)
-    new_version = new['package']['version']
+    new_version = get_version_from_extension_file('HEAD', file_name)
 
     if new_version == old_version:
-        print(colored(f'Version in {file} is not updated ({old_version}) ({new_version}).', 'red'))
-        ask_to_bump(file, new_version)
+        print(colored(f'Version in {file_name} is not updated ({old_version}) ({new_version}).',
+                      'red'))
+        ask_to_bump(file_name, new_version)
         return True
     else:
         print(f'Version for {ext} from {old_version} to {new_version}.')
     return False
 
 
-def get_file_text(branch, file):
-    text = exec_command(['git', 'show', f'{branch}:{file}'])
+def get_file_name_text(branch, file_name):
+    text = exec_command(['git', 'show', f'{branch}:{file_name}'])
     text = '\n'.join(text)
     return text
 
 
-def get_extension_file(ext):
-    file = f'source/extensions/{ext}/config/extension.toml'
-    return file
+def get_extension_file_name(ext):
+    file_name = f'source/extensions/{ext}/config/extension.toml'
+    return file_name
 
 
-def check_file_exists(ext, file) -> int:
-    if not os.path.exists(file):
-        print(colored(f'File {file} missing for extension {ext}.', 'red'))
+def check_file_name_exists(ext, file_name) -> int:
+    if not os.path.exists(file_name):
+        print(colored(f'File_Name {file_name} missing for extension {ext}.', 'red'))
         return 1
     return 0
 
 
-def check_file_in_files(ext, file, files) -> int:
-    if file not in files:
-        print(colored(f'File {file} not changed for extension {ext}.', 'yellow'))
-        ask_to_edit(file)
+def check_file_name_in_files(ext, file_name, files) -> int:
+    if file_name not in files:
+        print(colored(f'File_Name {file_name} not changed for extension {ext}.', 'yellow'))
+        ask_to_edit(file_name)
         return 1
     return 0
 
 
-def ask_to_edit(file):
-    print(f'    Would you like to edit {file} y/N')
+def ask_to_edit(file_name):
+    print(f'    Would you like to edit {file_name} y/N/q')
     ch = get_char()
+    if ch.lower() == 'q':
+        exit(1)
     if ch.lower() == 'y':
-        edit_file(file)
+        edit_file_name(file_name)
 
 
-def ask_to_bump(file, version):
-    print(f'    Would you like to bump {file} {version} m/t/N')
+def ask_to_bump(file_name, version):
+    print(f'    Would you like to bump {file_name} {version} m/t/N/q')
     ch = get_char()
+    if ch.lower() == 'q':
+        exit(1)
     if ch.lower() in ['m', 't']:
-        bump_version(file, version, ch)
+        bump_version(file_name, version, ch)
 
 
-def bump_version(file, version, which):
+def bump_version(file_name, version, which):
     index = 1 if which == 'm' else 2
     new_version = [int(x) for x in version.split('.')]
     new_version[index] += 1
+    if index == 1:
+        new_version[2] = 0
     new_version = [str(x) for x in new_version]
     new_version = '.'.join(new_version)
 
-    with open(file) as fp:
+    with open(file_name) as fp:
         print(f'Bump {version} to {new_version}.')
         text = fp.read()
         text = text.replace(version, new_version)
-    with open(file, 'w') as fp:
+    with open(file_name, 'w') as fp:
         fp.write(text)
 
 
@@ -225,8 +259,8 @@ def get_char():
 
 def get_extensions_from_files(files) -> list:
     exts = set()
-    for file in files:
-        m = re.match(r'source/extensions/(omni\.[^/]+)/', file)
+    for file_name in files:
+        m = re.match(r'source/extensions/(omni\.[^/]+)/', file_name)
         if m:
             exts.add(m.group(1))
     return list(exts)
@@ -313,14 +347,14 @@ def diff(old, new):
 def list_ogn_changes(reference_branch) -> bool:
     ogn_files = exec_command(['git', 'diff', '--name-only', reference_branch, '*.ogn'])
     changed = False
-    for ogn_file in ogn_files:
-        old = get_file_text(reference_branch, ogn_file)
+    for ogn_file_name in ogn_files:
+        old = get_file_name_text(reference_branch, ogn_file_name)
         if len(old) == 0:
             return True
         old = json.loads(old)
         old = flatten_json(old)
 
-        new = get_file_text('HEAD', ogn_file)
+        new = get_file_name_text('HEAD', ogn_file_name)
         new = json.loads(new)
         new = flatten_json(new)
 
@@ -336,8 +370,8 @@ def get_git_config(item):
     return result[0]
 
 
-def edit_file(file):
-    process = subprocess.Popen(['emacs', file], stdout=PIPE, stderr=PIPE)
+def edit_file_name(file_name):
+    process = subprocess.Popen(['emacs', file_name], stdout=PIPE, stderr=PIPE)
     process.communicate()
 
 

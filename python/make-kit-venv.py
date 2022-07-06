@@ -5,19 +5,21 @@ import os
 import shutil
 from sys import platform
 
+VENV_PATH = '../venv'
+
 mach = 'linux-x86_64' if platform.startswith('linux') else 'windows-x86_64'
 
 
 def find_site_packages():
     directory = os.path.realpath(os.getcwd())
-    root = os.path.join(directory, 'venv', 'lib')
+    root = os.path.join(directory, VENV_PATH, 'lib')
 
     paths = glob.glob(f'{root}/python*/site-packages')
     if len(paths) == 1:
         return paths[0]
 
     if len(paths) > 1:
-        print('Too name site-packages')
+        print('Too many site-packages')
 
     if len(paths) == 0:
         print('No site-packages found')
@@ -52,14 +54,12 @@ def find_paths():
 
 
 def remove_venv():
-    path = './venv'
-    if os.path.exists(path):
-        shutil.rmtree(path)
+    if os.path.exists(VENV_PATH):
+        shutil.rmtree(VENV_PATH)
 
 
 def make_venv(python):
-    path = './venv'
-    os.system(f'virtualenv {path} -p {python}')
+    os.system(f'virtualenv {VENV_PATH} -p {python}')
 
 
 def make_links(site_packages, paths):

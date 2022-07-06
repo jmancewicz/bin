@@ -1,6 +1,6 @@
 foo () {
 #!/bin/bash
-    local FORCE=false
+    local FORCE=true
 
     for i in "$@"; do
       case $i in

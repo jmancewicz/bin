@@ -5,7 +5,7 @@ import subprocess
 PIPE = subprocess.PIPE
 
 copyright_string_py = \
-    """# Copyright (c) 2021, NVIDIA CORPORATION.  All rights reserved.
+    """# Copyright (c) 2022, NVIDIA CORPORATION.  All rights reserved.
 #
 # NVIDIA CORPORATION and its licensors retain all intellectual property
 # and proprietary rights in and to this software, related documentation
@@ -13,6 +13,8 @@ copyright_string_py = \
 # distribution of this software and related documentation without an express
 # license agreement from NVIDIA CORPORATION is strictly prohibited.
 #
+
+
 """
 
 copyright_string_cpp = copyright_string_py.replace('#', '//')
@@ -32,7 +34,7 @@ def update_files(files):
 def update_file(file):
     with open(file) as fp:
         lines = fp.readlines()
-    print(lines)
+
     with open(file, 'w') as fp:
         if file.endswith('.py'):
             fp.write(copyright_string_py)

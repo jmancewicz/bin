@@ -22,14 +22,17 @@ HEADER = {'Authorization': f'Basic {AUTH}', 'Content-Type': 'application/json'}
 
 PROJECT_KEY = "OM"
 
-STATUS_MAP = {
-    'backlog': 'Backlog',
-    'to-do': 'To Do',
-    'in-progress': 'In Progress',
-    'dev-input': 'Dev Input',
-    'qa-input': 'QA Input',
-    'verify-to-close': 'Verify To Close',
-    'automated-testing-bypass': 'Automated Testing Bypass',
+STATUS_LIST = {
+    'automated-testing-bypass',
+    'backlog',
+    'close-without-verification',
+    'dev-input',
+    'in-progress',
+    'qa-input',
+    'request-more-info',
+    'to-do',
+    'verify-to-close',
+    'work-complete',
 }
 
 
@@ -104,7 +107,7 @@ parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=argList(I
                     required=IN_CREATE)
 
 parser.add_argument('-k', '--keys', type=str, nargs='?')
-parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_MAP.keys()))
+parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_LIST))
 parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
@@ -116,6 +119,7 @@ parser.add_argument('-P', '--parent-key', type=str, nargs='?')
 parser.add_argument('-C', '--children-of-keys', action='store_true', help='operate on children of '
                                                                           '--keys')
 parser.add_argument('-R', '--recursive', action='store_true', help='include children of --keys')
+parser.add_argument('-S', '--sort-by-key', action='store_true', help='sort by key not parenting')
 
 args = parser.parse_args()
 
@@ -128,7 +132,7 @@ if args.issue_type:
     # print(args.issue_type)
 
 if args.status:
-    args.status = argList(STATUS_MAP.keys()).find(args.status)
+    args.status = argList(STATUS_LIST).find(args.status)
     # print(args.status)
 
 if args.priority:
@@ -259,20 +263,28 @@ def __create__(issue_type, summary, description, dry_run):
         print_link(key)
         assign_to_me(key, dry_run)
 
+    keys = [data['key']] if 'key' in data.keys() else []
+    return keys
 
-def list_issues(issues, all):
+
+def get_name(item):
+    return item.get('displayName') if item is not None else 'None'
+
+
+def list_issues(issues, all, sort_by_key):
     issues_list = []
     max_summary_length = 60
 
     for issue in issues:
         f = issue['fields']
+
         issues_list.append(
             {
                 'key': issue['key'],
                 'parent': f['parent']['key'] if 'parent' in f.keys() else 'None',
                 'summary': f['summary'][:max_summary_length],
-                'creator': f['creator']['displayName'],
-                'assignee': f['assignee']['displayName'],
+                'creator': get_name(f.get('creator')),
+                'assignee': get_name(f.get('assignee')),
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
                 # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
@@ -284,7 +296,7 @@ def list_issues(issues, all):
     issues_list = [issue for issue in issues_list if
                    all or ('Closed' not in issue['status'] and 'Archived' not in issue['status'])]
 
-    print_table(issues_list, get_issue_color)
+    print_table(issues_list, sort_by_key, get_issue_color)
 
     # for issue in issues:
     #     if issue['key'] == 'OM-53912':
@@ -324,10 +336,14 @@ def cmp_parent_key(a, b):
     return cmp(a['parent'], b['parent'])
 
 
-def print_table(items_list, color_func=None):
+def cmp_key(a, b):
+    return cmp(a['key'], b['key'])
+
+
+def print_table(items_list, sort_by_key, color_func=None):
     if len(items_list) == 0:
         return
-    indent_text = '    '
+    indent_text = '' if sort_by_key else '    '
     indent = len(indent_text)
 
     lengths = dict()
@@ -348,7 +364,10 @@ def print_table(items_list, color_func=None):
     line = line.rstrip(' ')
     print(line)
 
-    items_list = sorted(items_list, key=functools.cmp_to_key(cmp_parent_key))
+    if sort_by_key:
+        items_list = sorted(items_list, key=functools.cmp_to_key(cmp_key))
+    else:
+        items_list = sorted(items_list, key=functools.cmp_to_key(cmp_parent_key))
 
     for item in items_list:
         line = []
@@ -378,30 +397,14 @@ def get_issue_color(issue):
     return color
 
 
-def __list__(all):
+def __list__(all, sort_by_key):
     issues = __get_my_issues__()
-    list_issues(issues, all)
+    list_issues(issues, all, sort_by_key)
 
 
 def __dump__():
     issues = __get_my_issues__()
     print_json('DUMP', issues)
-
-
-def get_transition_id(key, status):
-    assert status in STATUS_MAP.keys()
-
-    url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}' \
-          '/transitions?expand=transitions.fields'
-    r = requests.get(url, headers=HEADER)
-    data = r.json()
-    # print_json('PUT', data)
-
-    to_status = STATUS_MAP[status]
-    for transition in data['transitions']:
-        if transition['name'] == to_status:
-            return transition['id']
-    raise Exception(f'transition {to_status} not found')
 
 
 def __delete__(keys, dry_run):
@@ -592,13 +595,15 @@ def main():
     elif args.children_of_keys:
         keys = get_child_keys(keys)
 
+    if args.action[0] == 'delete':
+        __delete__(keys, args.dry_run)
+
     if args.action[0] == 'create':
         if not args.description:
             args.description = args.summary
-        __create__(args.issue_type, args.summary, args.description, args.dry_run)
-    if args.action[0] == 'delete':
-        __delete__(keys, args.dry_run)
-    if args.action[0] == 'update':
+        keys = __create__(args.issue_type, args.summary, args.description, args.dry_run)
+
+    if args.action[0] == 'update' or args.action[0] == 'create':
         if args.comment:
             __comment__(keys, args.comment, args.dry_run)
         if args.priority:
@@ -609,10 +614,13 @@ def main():
             __assign_to_me__(keys, args.dry_run)
         if args.parent_key:
             __set_parent_key__(keys, args.parent_key, args.dry_run)
+
     if args.action[0] == 'list':
-        __list__(args.all)
+        __list__(args.all, args.sort_by_key)
+
     if args.action[0] == 'dump':
         __dump__()
+
     if args.action[0] == 'show':
         __show__(keys)
 
