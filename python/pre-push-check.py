@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import datetime
 from typing import List
 
 import readchar
@@ -54,15 +55,44 @@ def check_version_change(exts):
     for ext in exts:
         file_name = get_extension_file_name(ext)
         ext_version = get_version_from_extension_file('HEAD', file_name)
-
+        print(file_name)
         file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
         log_versions = get_versions_from_changelog('HEAD', file_name)
+        print(file_name)
 
-        if ext_version not in log_versions:
+        today_date = get_today_date()
+        print(ext_version, log_versions.keys())
+        if ext_version not in log_versions.keys():
             print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
-            ask_to_edit(file_name)
             error += 1
+        elif log_versions[ext_version] != today_date:
+            ask_update_changelog_date(file_name, ext_version, today_date)
     return error
+
+
+def update_changelog_date(file_name, ext_version, today_date):
+    with open(file_name) as fp:
+        text = fp.read()
+    text = re.sub(fr'##\s*\[{ext_version}]\s*-\s*\d+-\d+-\d+',
+                  fr'## [{ext_version} - {today_date}]', text)
+    with open(file_name, 'w') as fp:
+        fp.write(text)
+
+
+def ask_update_changelog_date(file_name, ext_version, today_date):
+    print(
+        f'    Would you like to update the date to today for vcersion {ext_version} in {file_name} y/N/q')
+    ch = get_char()
+    if ch.lower() == 'q':
+        exit(1)
+    if ch.lower() == 'y':
+        update_changelog_date(file_name, ext_version, today_date)
+
+
+def get_today_date():
+    today = datetime.date.today()
+    date_str = today.strftime("%Y-%m-%d")
+    return date_str
 
 
 def check_icons_exist(exts) -> int:
@@ -165,7 +195,8 @@ def get_version_from_extension_file(branch, file_name):
 
 def get_versions_from_changelog(branch, file_name):
     text = get_file_name_text(branch, file_name)
-    versions = re.findall(r'##\s*\[(\d+\.\d+\.\d+)]', text)
+    versions = re.findall(r'##\s*\[(\d+\.\d+\.\d+)]\s*-\s*(\d+-\d+-\d+)', text)
+    versions = dict(versions)
     return versions
 
 
@@ -189,7 +220,10 @@ def check_version_bumped(ext, reference_branch):
 
 
 def get_file_name_text(branch, file_name):
-    text = exec_command(['git', 'show', f'{branch}:{file_name}'])
+    if branch == 'HEAD':
+        text = exec_command(['cat', f'{file_name}'])
+    else:
+        text = exec_command(['git', 'show', f'{branch}:{file_name}'])
     text = '\n'.join(text)
     return text
 
