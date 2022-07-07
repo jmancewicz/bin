@@ -24,7 +24,7 @@ def main(exts=[]):
     files = get_changed_files(reference_branch)
     files = list(filter(lambda line: '/gen/' not in line, files))
 
-    print('\n    '.join(files))
+    print('    ' + '\n    '.join(files))
 
     list_ogn_changes(reference_branch)
 
@@ -33,12 +33,12 @@ def main(exts=[]):
 
     error = 0
     warning = 0
-    # error += check_versions_bumped(exts, reference_branch)
-    # error += check_icons_exist(exts)
-    # error += check_previews_exist(exts)
-    # warning += check_readmes_updated(exts, files)
-    # warning += check_changelogs_updated(exts)
-    error += check_version_change(exts)
+    error += check_versions_bumped(exts, reference_branch)
+    error += check_icons_exist(exts)
+    error += check_previews_exist(exts)
+    error += check_changelog_versions(exts)
+    warning += check_readmes_updated(exts, files)
+    # warning += check_changelogs_updated(exts, files)
 
     error += check_extension_exists(exts)
     error += check_extension_keys(exts)
@@ -50,23 +50,22 @@ def main(exts=[]):
     exit(error)
 
 
-def check_version_change(exts):
+def check_changelog_versions(exts):
     error = 0
     for ext in exts:
         file_name = get_extension_file_name(ext)
         ext_version = get_version_from_extension_file('HEAD', file_name)
-        print(file_name)
         file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
         log_versions = get_versions_from_changelog('HEAD', file_name)
-        print(file_name)
 
         today_date = get_today_date()
-        print(ext_version, log_versions.keys())
         if ext_version not in log_versions.keys():
             print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
+            ask_add_changelog_entry(file_name, ext_version, today_date)
             error += 1
         elif log_versions[ext_version] != today_date:
             ask_update_changelog_date(file_name, ext_version, today_date)
+            error += 1
     return error
 
 
@@ -74,19 +73,40 @@ def update_changelog_date(file_name, ext_version, today_date):
     with open(file_name) as fp:
         text = fp.read()
     text = re.sub(fr'##\s*\[{ext_version}]\s*-\s*\d+-\d+-\d+',
-                  fr'## [{ext_version} - {today_date}]', text)
+                  fr'## [{ext_version}] - {today_date}]', text)
     with open(file_name, 'w') as fp:
         fp.write(text)
 
 
 def ask_update_changelog_date(file_name, ext_version, today_date):
-    print(
-        f'    Would you like to update the date to today for vcersion {ext_version} in {file_name} y/N/q')
-    ch = get_char()
-    if ch.lower() == 'q':
+    ch = get_char(
+        f'Would you like to update the date to today for version {ext_version} in {file_name}',
+        'y/N/q')
+    if ch == 'q':
         exit(1)
-    if ch.lower() == 'y':
+    if ch == 'y':
         update_changelog_date(file_name, ext_version, today_date)
+
+
+def add_changelog_entry(file_name, ext_version, today_date):
+    with open(file_name) as fp:
+        text = fp.read()
+    text = re.sub(fr'(##\s*\[\d+\.\d+\.\d+]\s*-\s*\d+-\d+-\d+)',
+                  fr'## [{ext_version}] - {today_date}\n'
+                  r'### Changed\n- List changes here\n\n\1', text, count=1)
+    with open(file_name, 'w') as fp:
+        fp.write(text)
+
+
+def ask_add_changelog_entry(file_name, ext_version, today_date):
+    ch = get_char(f'Would you like to add an entry for version {ext_version} in '
+                  f'{file_name}', 'y/N/q')
+
+    if ch == 'q':
+        exit(1)
+    if ch == 'y':
+        add_changelog_entry(file_name, ext_version, today_date)
+        edit_file_name(file_name)
 
 
 def get_today_date():
@@ -98,8 +118,11 @@ def get_today_date():
 def check_icons_exist(exts) -> int:
     error = 0
     for ext in exts:
-        file_name = f'source/extensions/{ext}/data/icon.png'
-        error += check_file_name_exists(ext, file_name)
+        file_names = [
+            f'source/extensions/{ext}/data/icon.png',
+            f'source/extensions/{ext}/data/icon.svg'
+        ]
+        error += check_file_name_exists(ext, file_names)
     return error
 
 
@@ -233,11 +256,16 @@ def get_extension_file_name(ext):
     return file_name
 
 
-def check_file_name_exists(ext, file_name) -> int:
-    if not os.path.exists(file_name):
-        print(colored(f'File_Name {file_name} missing for extension {ext}.', 'red'))
-        return 1
-    return 0
+def check_file_name_exists(ext, file_names) -> int:
+    if isinstance(file_names, str):
+        file_names = [file_names]
+
+    for file_name in file_names:
+        if os.path.exists(file_name):
+            return 0
+
+    print(colored(f'File_Name {file_names} missing for extension {ext}.', 'red'))
+    return 1
 
 
 def check_file_name_in_files(ext, file_name, files) -> int:
@@ -249,20 +277,18 @@ def check_file_name_in_files(ext, file_name, files) -> int:
 
 
 def ask_to_edit(file_name):
-    print(f'    Would you like to edit {file_name} y/N/q')
-    ch = get_char()
-    if ch.lower() == 'q':
+    ch = get_char(f'Would you like to edit {file_name}', 'y/N/q')
+    if ch == 'q':
         exit(1)
-    if ch.lower() == 'y':
+    if ch == 'y':
         edit_file_name(file_name)
 
 
 def ask_to_bump(file_name, version):
-    print(f'    Would you like to bump {file_name} {version} m/t/N/q')
-    ch = get_char()
-    if ch.lower() == 'q':
+    ch = get_char(f'Would you like to bump {file_name} {version}', 'm/t/N/q')
+    if ch == 'q':
         exit(1)
-    if ch.lower() in ['m', 't']:
+    if ch in ['m', 't']:
         bump_version(file_name, version, ch)
 
 
@@ -283,11 +309,23 @@ def bump_version(file_name, version, which):
         fp.write(text)
 
 
-def get_char():
+def get_char(text, chars):
+    print(f'    {text} {chars}: ', end='', flush=True)
     try:
         ch = readchar.readchar()
     except Exception as e:
         ch = 'n'
+    ch = ch.lower()
+
+    default = re.findall(r'([A-Z])', chars)
+    assert len(default) == 1
+    default = default[0].lower()
+
+    chars = re.findall(r'(\w)', chars.lower())
+    if ch not in chars:
+        ch = default
+
+    print(ch)
     return ch
 
 
