@@ -13,6 +13,7 @@ from typing import List
 import readchar
 import toml
 from termcolor import colored
+from art import text2art
 
 PIPE = subprocess.PIPE
 
@@ -33,15 +34,17 @@ def main(exts=[]):
 
     error = 0
     warning = 0
-    error += check_versions_bumped(exts, reference_branch)
-    error += check_icons_exist(exts)
-    error += check_previews_exist(exts)
-    error += check_changelog_versions(exts)
-    warning += check_readmes_updated(exts, files)
-    # warning += check_changelogs_updated(exts, files)
-
-    error += check_extension_exists(exts)
-    error += check_extension_keys(exts)
+    for ext in exts:
+        print(text2art(ext))
+        error += check_version_bumped(ext, reference_branch)
+        error += check_icon_exist(ext)
+        error += check_preview_exist(ext)
+        error += check_changelog_version(ext)
+        warning += check_readme_updated(ext, files)
+        # warning += check_changelog_updated(ext, files)
+    
+        error += check_extension_exists(ext)
+        error += check_extension_keys(ext)
 
     if error:
         print(f'There were {error} errors.')
@@ -50,22 +53,21 @@ def main(exts=[]):
     exit(error)
 
 
-def check_changelog_versions(exts):
-    error = 0
-    for ext in exts:
-        file_name = get_extension_file_name(ext)
-        ext_version = get_version_from_extension_file('HEAD', file_name)
-        file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
-        log_versions = get_versions_from_changelog('HEAD', file_name)
+def check_changelog_version(ext):
+    file_name = get_extension_file_name(ext)
+    ext_version = get_version_from_extension_file('HEAD', file_name)
+    file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+    log_versions = get_versions_from_changelog('HEAD', file_name)
 
-        today_date = get_today_date()
-        if ext_version not in log_versions.keys():
-            print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
-            ask_add_changelog_entry(file_name, ext_version, today_date)
-            error += 1
-        elif log_versions[ext_version] != today_date:
-            ask_update_changelog_date(file_name, ext_version, today_date)
-            error += 1
+    error = 0
+    today_date = get_today_date()
+    if ext_version not in log_versions.keys():
+        print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
+        ask_add_changelog_entry(file_name, ext_version, today_date)
+        error += 1
+    elif log_versions[ext_version] != today_date:
+        ask_update_changelog_date(file_name, ext_version, today_date)
+        error += 1
     return error
 
 
@@ -115,50 +117,40 @@ def get_today_date():
     return date_str
 
 
-def check_icons_exist(exts) -> int:
-    error = 0
-    for ext in exts:
-        file_names = [
-            f'source/extensions/{ext}/data/icon.png',
-            f'source/extensions/{ext}/data/icon.svg'
-        ]
-        error += check_file_name_exists(ext, file_names)
+def check_icon_exist(ext) -> int:
+    file_names = [
+        f'source/extensions/{ext}/data/icon.png',
+        f'source/extensions/{ext}/data/icon.svg'
+    ]
+    error = check_file_name_exists(ext, file_names)
     return error
 
 
-def check_previews_exist(exts) -> int:
-    error = 0
-    for ext in exts:
-        file_name = f'source/extensions/{ext}/data/preview.png'
-        error += check_file_name_exists(ext, file_name)
+def check_preview_exist(ext) -> int:
+    file_name = f'source/extensions/{ext}/data/preview.png'
+    error = check_file_name_exists(ext, file_name)
     return error
 
 
-def check_readmes_updated(exts, files) -> int:
-    warning = 0
-    for ext in exts:
-        file_name = f'source/extensions/{ext}/docs/README.md'
-        warning += check_file_name_in_files(ext, file_name, files)
+def check_readme_updated(ext, files) -> int:
+    file_name = f'source/extensions/{ext}/docs/README.md'
+    warning = check_file_name_in_files(ext, file_name, files)
     return warning
 
 
-def check_changelogs_updated(exts, files) -> int:
-    warning = 0
-    for ext in exts:
-        file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
-        warning += check_file_name_in_files(ext, file_name, files)
+def check_changelog_updated(ext, files) -> int:
+    file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+    warning = check_file_name_in_files(ext, file_name, files)
     return warning
 
 
-def check_extension_exists(exts) -> int:
-    error = 0
-    for ext in exts:
-        file_name = f'source/extensions/{ext}/config/extension.toml'
-        error += check_file_name_exists(ext, file_name)
+def check_extension_exists(ext) -> int:
+    file_name = f'source/extensions/{ext}/config/extension.toml'
+    error = check_file_name_exists(ext, file_name)
     return error
 
 
-def check_extension_keys(exts) -> int:
+def check_extension_keys(ext) -> int:
     required = {
         'version': '104.0.0',
         'title': 'TODO: add title',
@@ -179,27 +171,16 @@ def check_extension_keys(exts) -> int:
         return item
 
     error = 0
-    for ext in exts:
-        ext_error = 0
-        file_name = get_extension_file_name(ext)
-        toml_file_name = toml.load(file_name)
-        package = toml_file_name['package']
-        # print(sorted(package.keys()))
-        for key in required.keys():
-            if key not in package.keys():
-                print(colored(f'    Key {key} missing from extension.', 'red'))
-                print(f'{key} = {quote(required[key])}'.replace("'", '"'))
-                ext_error += 1
-        if ext_error:
-            ask_to_edit(file_name)
-        error += ext_error
-    return error
-
-
-def check_versions_bumped(exts, reference_branch):
-    error = 0
-    for ext in exts:
-        error += check_version_bumped(ext, reference_branch)
+    file_name = get_extension_file_name(ext)
+    toml_file_name = toml.load(file_name)
+    package = toml_file_name['package']
+    for key in required.keys():
+        if key not in package.keys():
+            print(colored(f'    Key {key} missing from extension.', 'red'))
+            print(f'{key} = {quote(required[key])}'.replace("'", '"'))
+            error += 1
+    if error:
+        ask_to_edit(file_name)
     return error
 
 
