@@ -83,14 +83,10 @@ def get_links_as_real_paths(dir_name):
 
 def main():
     build_dirs = [
-        '/work/dev/animation-tools/_build/',
-        '/work/dev/animation-tools/_repo/',
-        '/work/dev/kit-animation-tools/*/_build/',
-        '/work/dev/kit-animation-tools/*/_repo/',
-        '/work/dev/kit-particle-system/*/_build/',
-        '/work/dev/kit-particle-system/*/_repo/',
-        '/work/dev/particle-system/_build/',
-        '/work/dev/particle-system/_repo/',
+        '/work/dev/*/_build/',
+        '/work/dev/*/_repo/',
+        '/work/dev/*/*/_build/',
+        '/work/dev/*/*/_repo/',
     ]
     repo_dir = '/home/jmancewicz/packman-repo/chk'
     purge(repo_dir, build_dirs)

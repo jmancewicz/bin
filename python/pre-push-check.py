@@ -18,7 +18,7 @@ from art import text2art
 PIPE = subprocess.PIPE
 
 
-def main(exts=[]):
+def main(exts=()):
     reference_branch, comment, user = get_likely_reference_branch()
     print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
 
@@ -42,7 +42,7 @@ def main(exts=[]):
         error += check_changelog_version(ext)
         warning += check_readme_updated(ext, files)
         # warning += check_changelog_updated(ext, files)
-    
+
         error += check_extension_exists(ext)
         error += check_extension_keys(ext)
 
@@ -316,7 +316,7 @@ def get_extensions_from_files(files) -> list:
         m = re.match(r'source/extensions/(omni\.[^/]+)/', file_name)
         if m:
             exts.add(m.group(1))
-    return list(exts)
+    return list(sorted(exts))
 
 
 def get_changed_files(reference_branch):
@@ -339,7 +339,11 @@ def get_likely_reference_branch():
             current_branch, comment, current_user_name = m.groups()
 
             # Return if commit is a Merge
-            if comment.startswith('Merge branch'):
+            if 'Merge branch' in comment:
+                return current_branch, comment, user_name
+
+            # Return if commit is pushed
+            if 'origin/' in comment:
                 return current_branch, comment, user_name
 
             # Return if user changes
@@ -429,5 +433,5 @@ def edit_file_name(file_name):
 
 
 # main(['omni.anim.deltaMush', 'omni.anim.prox', 'omni.anim.magnet', ])
-main(['omni.anim.prox'])
+main([])
 # main()

@@ -42,6 +42,7 @@ def find_paths():
         f'{cwd}/_build/{mach}/release/kit/exts',
         f'{cwd}/_build/{mach}/release/kit/extscore',
         f'{cwd}/_build/{mach}/release/exts',
+        f'{cwd}/_repo/deps/',
     ]
     for root in roots:
         paths.extend(glob.glob(f'{root}/*'))
@@ -83,6 +84,7 @@ def make_links(site_packages, paths):
                 root = os.path.join(site_packages, root)
 
                 os.makedirs(root, exist_ok=True)
+                print(src_dir, dst_dir)
                 os.symlink(src_dir, dst_dir)
 
 
