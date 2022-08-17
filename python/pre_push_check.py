@@ -12,6 +12,7 @@ from typing import List
 
 import readchar
 import toml
+import numpy as np
 from termcolor import colored
 from art import text2art
 
@@ -19,7 +20,10 @@ PIPE = subprocess.PIPE
 
 
 def main(exts=()):
-    reference_branch, comment, user = get_likely_reference_branch()
+    branches = get_likely_reference_branch()
+    reference_branch = branches[-1]['sha']
+    comment = branches[-1]['comment']
+    user = branches[-1]['user']
     print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
 
     files = get_changed_files(reference_branch)
@@ -35,12 +39,13 @@ def main(exts=()):
     error = 0
     warning = 0
     for ext in exts:
+        print('')
         print(text2art(ext))
         error += check_version_bumped(ext, reference_branch)
         error += check_icon_exist(ext)
         error += check_preview_exist(ext)
         error += check_changelog_version(ext)
-        warning += check_readme_updated(ext, files)
+        warning += check_readme_updated(ext, files, reference_branch)
         # warning += check_changelog_updated(ext, files)
 
         error += check_extension_exists(ext)
@@ -75,7 +80,7 @@ def update_changelog_date(file_name, ext_version, today_date):
     with open(file_name) as fp:
         text = fp.read()
     text = re.sub(fr'##\s*\[{ext_version}]\s*-\s*\d+-\d+-\d+',
-                  fr'## [{ext_version}] - {today_date}]', text)
+                  fr'## [{ext_version}] - {today_date}', text)
     with open(file_name, 'w') as fp:
         fp.write(text)
 
@@ -101,13 +106,13 @@ def add_changelog_entry(file_name, ext_version, today_date):
 
 
 def ask_add_changelog_entry(file_name, ext_version, today_date):
-    ch = get_char(f'Would you like to add an entry for version {ext_version} in '
+    ch = get_char(f'Would you like to edit the entry for version {ext_version} in '
                   f'{file_name}', 'y/N/q')
 
     if ch == 'q':
         exit(1)
+    add_changelog_entry(file_name, ext_version, today_date)
     if ch == 'y':
-        add_changelog_entry(file_name, ext_version, today_date)
         edit_file_name(file_name)
 
 
@@ -132,15 +137,46 @@ def check_preview_exist(ext) -> int:
     return error
 
 
-def check_readme_updated(ext, files) -> int:
+def split_version(version):
+    if version is None:
+        return None
+    output = [int(x) for x in version.split('.')]
+    assert len(output) == 3
+    return np.array(output)
+
+
+def compare_versions(old_version, new_version):
+    old_ver = split_version(old_version)
+    new_ver = split_version(new_version)
+
+    if old_ver is None or new_ver is None:
+        return 'single'
+
+    signs = np.sign(new_ver - old_ver)
+    for sign, version in zip(signs, ('major', 'minor', 'tiny')):
+        if sign == -1:
+            print(colored(f'    Version regression from {old_version} to {new_version}.', 'red'))
+            assert False
+        if sign == 1:
+            return version
+    return 'same'
+
+
+def check_readme_updated(ext, files, reference_branch) -> int:
+    old_version, new_version = get_versions(ext, reference_branch)
+    print(old_version)
+    print(new_version)
+    version_change = compare_versions(old_version, new_version)
+    ask_edit = version_change in ('major', 'minor')
+
     file_name = f'source/extensions/{ext}/docs/README.md'
-    warning = check_file_name_in_files(ext, file_name, files)
+    warning = check_file_name_in_files(ext, file_name, files, ask_edit)
     return warning
 
 
 def check_changelog_updated(ext, files) -> int:
     file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
-    warning = check_file_name_in_files(ext, file_name, files)
+    warning = check_file_name_in_files(ext, file_name, files, ask_edit=True)
     return warning
 
 
@@ -207,11 +243,10 @@ def get_versions_from_changelog(branch, file_name):
 def check_version_bumped(ext, reference_branch):
     file_name = get_extension_file_name(ext)
 
-    old_version = get_version_from_extension_file(reference_branch, file_name)
+    old_version, new_version = get_versions(ext, reference_branch)
+
     if not old_version:
         return False
-
-    new_version = get_version_from_extension_file('HEAD', file_name)
 
     if new_version == old_version:
         print(colored(f'Version in {file_name} is not updated ({old_version}) ({new_version}).',
@@ -221,6 +256,13 @@ def check_version_bumped(ext, reference_branch):
     else:
         print(f'Version for {ext} from {old_version} to {new_version}.')
     return False
+
+
+def get_versions(ext, reference_branch):
+    file_name = get_extension_file_name(ext)
+    old_version = get_version_from_extension_file(reference_branch, file_name)
+    new_version = get_version_from_extension_file('HEAD', file_name)
+    return old_version, new_version
 
 
 def get_file_name_text(branch, file_name):
@@ -249,10 +291,11 @@ def check_file_name_exists(ext, file_names) -> int:
     return 1
 
 
-def check_file_name_in_files(ext, file_name, files) -> int:
+def check_file_name_in_files(ext, file_name, files, ask_edit) -> int:
     if file_name not in files:
         print(colored(f'File_Name {file_name} not changed for extension {ext}.', 'yellow'))
-        ask_to_edit(file_name)
+        if ask_edit:
+            ask_to_edit(file_name)
         return 1
     return 0
 
@@ -306,7 +349,6 @@ def get_char(text, chars):
     if ch not in chars:
         ch = default
 
-    print(ch)
     return ch
 
 
@@ -332,23 +374,31 @@ def get_likely_reference_branch():
                            '--pretty=format:"%h -%d %s <%an>"'])
     user_name = get_user_name()
 
+    branches = []
     for line in output:
-
+        print(line)
         m = re.match(r'^\* +"([\da-f]+) - +(.+)<(.+)>', line)
         if m:
             current_branch, comment, current_user_name = m.groups()
+            branches.append(
+                {
+                    'sha': current_branch,
+                    'comment': comment,
+                    'user': current_user_name
+                }
+            )
 
             # Return if commit is a Merge
             if 'Merge branch' in comment:
-                return current_branch, comment, user_name
+                return branches
 
             # Return if commit is pushed
             if 'origin/' in comment:
-                return current_branch, comment, user_name
+                return branches
 
             # Return if user changes
             if current_user_name != user_name:
-                return current_branch, comment, user_name
+                return branches
 
     assert False
 
@@ -432,6 +482,5 @@ def edit_file_name(file_name):
     process.communicate()
 
 
-# main(['omni.anim.deltaMush', 'omni.anim.prox', 'omni.anim.magnet', ])
-main([])
-# main()
+if __name__ == '__main__':
+    main([])

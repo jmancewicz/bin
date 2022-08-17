@@ -79,6 +79,7 @@ def open_last(partial_name):
     # path = f"/work/usd"
     file = get_last_saved_file(path, partial_name)
 
+#    file = 'omniverse://avatar.ov.nvidia.com/Assets/mark/assets/animation/mark_animation_hi_published.usda'
     print('##', file)
     log_time()
 
@@ -99,6 +100,10 @@ def get_last_saved_file(path, partial_name):
 
 def main():
     part = sys.argv[1] if len(sys.argv) > 1 else ''
+
+    print('#' * 100)
+    print(sys.argv)
+    print('#' * 100)
     open_last(part)
 
 
