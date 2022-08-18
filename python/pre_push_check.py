@@ -24,6 +24,7 @@ def main(exts=()):
     reference_branch = branches[-1]['sha']
     comment = branches[-1]['comment']
     user = branches[-1]['user']
+    comments = make_changelog_comments(branches)
     print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
 
     files = get_changed_files(reference_branch)
@@ -44,7 +45,7 @@ def main(exts=()):
         error += check_version_bumped(ext, reference_branch)
         error += check_icon_exist(ext)
         error += check_preview_exist(ext)
-        error += check_changelog_version(ext)
+        error += check_changelog_version(ext, comments)
         warning += check_readme_updated(ext, files, reference_branch)
         # warning += check_changelog_updated(ext, files)
 
@@ -58,7 +59,18 @@ def main(exts=()):
     exit(error)
 
 
-def check_changelog_version(ext):
+def make_changelog_comments(branches):
+    comments = '\n'.join([clean_up_comment(b['comment']) for b in branches[-2::-1]])
+    return comments
+
+
+def clean_up_comment(comment):
+    comment = re.sub(r'\([^()]*\)\s*', '', comment)
+    comment = comment.strip(' ')
+    return f'- {comment}'
+
+
+def check_changelog_version(ext, comments):
     file_name = get_extension_file_name(ext)
     ext_version = get_version_from_extension_file('HEAD', file_name)
     file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
@@ -68,7 +80,7 @@ def check_changelog_version(ext):
     today_date = get_today_date()
     if ext_version not in log_versions.keys():
         print(colored(f'Version {ext_version} missing for extension {ext}.', 'red'))
-        ask_add_changelog_entry(file_name, ext_version, today_date)
+        ask_add_changelog_entry(file_name, ext_version, today_date, comments)
         error += 1
     elif log_versions[ext_version] != today_date:
         ask_update_changelog_date(file_name, ext_version, today_date)
@@ -95,23 +107,23 @@ def ask_update_changelog_date(file_name, ext_version, today_date):
         update_changelog_date(file_name, ext_version, today_date)
 
 
-def add_changelog_entry(file_name, ext_version, today_date):
+def add_changelog_entry(file_name, ext_version, today_date, comments):
     with open(file_name) as fp:
         text = fp.read()
     text = re.sub(fr'(##\s*\[\d+\.\d+\.\d+]\s*-\s*\d+-\d+-\d+)',
                   fr'## [{ext_version}] - {today_date}\n'
-                  r'### Changed\n- List changes here\n\n\1', text, count=1)
+                  fr'### Changed\n{comments}\n\n\1', text, count=1)
     with open(file_name, 'w') as fp:
         fp.write(text)
 
 
-def ask_add_changelog_entry(file_name, ext_version, today_date):
+def ask_add_changelog_entry(file_name, ext_version, today_date, comments):
     ch = get_char(f'Would you like to edit the entry for version {ext_version} in '
                   f'{file_name}', 'y/N/q')
 
     if ch == 'q':
         exit(1)
-    add_changelog_entry(file_name, ext_version, today_date)
+    add_changelog_entry(file_name, ext_version, today_date, comments)
     if ch == 'y':
         edit_file_name(file_name)
 
@@ -164,8 +176,6 @@ def compare_versions(old_version, new_version):
 
 def check_readme_updated(ext, files, reference_branch) -> int:
     old_version, new_version = get_versions(ext, reference_branch)
-    print(old_version)
-    print(new_version)
     version_change = compare_versions(old_version, new_version)
     ask_edit = version_change in ('major', 'minor')
 
