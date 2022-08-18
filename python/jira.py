@@ -115,6 +115,7 @@ parser.add_argument('-d', '--description', type=str, nargs='?')
 parser.add_argument('-a', '--all', action='store_true', help='list closed issues too')
 parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign issues to me')
 parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
+parser.add_argument('-T', '--tag-anna', action='store_true', help='tag Anna Minx')
 parser.add_argument('-P', '--parent-key', type=str, nargs='?')
 parser.add_argument('-C', '--children-of-keys', action='store_true', help='operate on children of '
                                                                           '--keys')
@@ -271,6 +272,13 @@ def get_name(item):
     return item.get('displayName') if item is not None else 'None'
 
 
+def make_branch_name(key, summary, issue_type):
+    if issue_type.lower() not in ['bug', 'task']:
+        return ''
+    branch = re.sub(r'[^\w-]+', '-', summary).strip('-').lower()
+    return f'{key}-{branch}'
+
+
 def list_issues(issues, all, sort_by_key):
     issues_list = []
     max_summary_length = 60
@@ -287,9 +295,11 @@ def list_issues(issues, all, sort_by_key):
                 'assignee': get_name(f.get('assignee')),
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
-                # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
+                'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
                 'status': f['status']['name'],
-                'url': f"https://nvidia-omniverse.atlassian.net/browse/{issue['key']}"
+                'url': f"https://nvidia-omniverse.atlassian.net/browse/{issue['key']}",
+                'branch': make_branch_name(issue.get('key'), f.get('summary'),
+                                           f['issuetype']['name']),
             }
         )
 
@@ -443,6 +453,12 @@ def __comment__(keys, comment, dry_run):
         # print_json('COMMENT', data)
         print(f"Adding comment {comment} for {key}")
         print_link(key)
+
+
+def __tag_anna__(keys, dry_run):
+    # Anna's ID
+    comment = '[~accountid:5f5a4eb58d3ae70076cce255]'
+    __comment__(keys, comment, dry_run)
 
 
 def __priority__(keys, priority, dry_run):
@@ -602,7 +618,11 @@ def main():
         if not args.description:
             args.description = args.summary
         keys = __create__(args.issue_type, args.summary, args.description, args.dry_run)
+        __tag_anna__(keys, args.dry_run)
 
+    if args.action[0] == 'update':
+        if args.tag_anna:
+            __tag_anna__(keys, args.dry_run)
     if args.action[0] == 'update' or args.action[0] == 'create':
         if args.comment:
             __comment__(keys, args.comment, args.dry_run)
