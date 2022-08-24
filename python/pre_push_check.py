@@ -35,13 +35,17 @@ def main(exts=()):
     list_ogn_changes(reference_branch)
 
     exts += get_extensions_from_files(files)
+    exts = [e for e in exts if 'fabric' not in e]
     exts = list(set(exts))
-
+    print(exts)
     error = 0
     warning = 0
     for ext in exts:
         print('')
         print(text2art(ext))
+
+        error += check_commit_has_jira_issue()
+
         error += check_version_bumped(ext, reference_branch)
         error += check_icon_exist(ext)
         error += check_preview_exist(ext)
@@ -54,8 +58,13 @@ def main(exts=()):
 
     if error:
         print(f'There were {error} errors.')
+    else:
+        print(f'There were no errors.')
     if warning:
         print(f'There were {warning} warnings.')
+    else:
+        print(f'There were no warnings.')
+
     exit(error)
 
 
@@ -65,15 +74,50 @@ def make_changelog_comments(branches):
 
 
 def clean_up_comment(comment):
+    comment = re.sub(r'^OM-\d+', '', comment)
     comment = re.sub(r'\([^()]*\)\s*', '', comment)
     comment = comment.strip(' ')
     return f'- {comment}'
+
+
+def check_commit_has_jira_issue():
+    comment = exec_command(['git', 'log', '--format=%s', '-n1'])
+    comment = '\n'.join(comment)
+
+    branch = exec_command(['git', 'rev-parse', '--abbrev-ref', 'HEAD'])
+    branch = '\n'.join(branch)
+
+    m = re.match(r'(OM-\d{5,})', comment)
+    if m:
+        return 0
+
+    m = re.match(r'(OM-\d{5,})', branch)
+    if not m:
+        print(colored(f'Branch "{branch}" does not have jira prefix', 'red'))
+        return 1
+    key = m.group(1)
+    print(key)
+
+    new_comment = f'{key} {comment}'
+    exec_command(['git', 'commit', '--amend', '-m', new_comment])
+    print(colored(f'Adding jira issue to comment {new_comment}', 'green'))
+    return 0
+
+
+def get_git_file(file_name):
+    files = exec_command(['git', 'ls-files'])
+    for file in files:
+        if file.endswith(file_name):
+            return file
+
+    return None
 
 
 def check_changelog_version(ext, comments):
     file_name = get_extension_file_name(ext)
     ext_version = get_version_from_extension_file('HEAD', file_name)
     file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+    file_name = get_git_file(file_name)
     log_versions = get_versions_from_changelog('HEAD', file_name)
 
     error = 0
@@ -139,12 +183,16 @@ def check_icon_exist(ext) -> int:
         f'source/extensions/{ext}/data/icon.png',
         f'source/extensions/{ext}/data/icon.svg'
     ]
+
+    file_names = [get_git_file(f) for f in file_names if get_git_file(f) is not None]
+
     error = check_file_name_exists(ext, file_names)
     return error
 
 
 def check_preview_exist(ext) -> int:
     file_name = f'source/extensions/{ext}/data/preview.png'
+    file_name = get_git_file(file_name)
     error = check_file_name_exists(ext, file_name)
     return error
 
@@ -180,18 +228,21 @@ def check_readme_updated(ext, files, reference_branch) -> int:
     ask_edit = version_change in ('major', 'minor')
 
     file_name = f'source/extensions/{ext}/docs/README.md'
+    file_name = get_git_file(file_name)
     warning = check_file_name_in_files(ext, file_name, files, ask_edit)
     return warning
 
 
 def check_changelog_updated(ext, files) -> int:
     file_name = f'source/extensions/{ext}/docs/CHANGELOG.md'
+    file_name = get_git_file(file_name)
     warning = check_file_name_in_files(ext, file_name, files, ask_edit=True)
     return warning
 
 
 def check_extension_exists(ext) -> int:
     file_name = f'source/extensions/{ext}/config/extension.toml'
+    file_name = get_git_file(file_name)
     error = check_file_name_exists(ext, file_name)
     return error
 
@@ -255,6 +306,8 @@ def check_version_bumped(ext, reference_branch):
 
     old_version, new_version = get_versions(ext, reference_branch)
 
+    print(f'Versions {old_version} {new_version}')
+
     if not old_version:
         return False
 
@@ -286,6 +339,7 @@ def get_file_name_text(branch, file_name):
 
 def get_extension_file_name(ext):
     file_name = f'source/extensions/{ext}/config/extension.toml'
+    file_name = get_git_file(file_name)
     return file_name
 
 
@@ -293,9 +347,10 @@ def check_file_name_exists(ext, file_names) -> int:
     if isinstance(file_names, str):
         file_names = [file_names]
 
-    for file_name in file_names:
-        if os.path.exists(file_name):
-            return 0
+    if file_names is not None:
+        for file_name in file_names:
+            if os.path.exists(file_name):
+                return 0
 
     print(colored(f'File_Name {file_names} missing for extension {ext}.', 'red'))
     return 1
@@ -365,7 +420,7 @@ def get_char(text, chars):
 def get_extensions_from_files(files) -> list:
     exts = set()
     for file_name in files:
-        m = re.match(r'source/extensions/(omni\.[^/]+)/', file_name)
+        m = re.match(r'.*\bsource/extensions/(omni\.[^/]+)/', file_name)
         if m:
             exts.add(m.group(1))
     return list(sorted(exts))

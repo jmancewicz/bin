@@ -2,9 +2,11 @@
 import shutil
 import os
 import glob
+import argparse
 import math
 
-def purge(repo_dir, build_dirs):
+
+def purge(repo_dir, build_dirs, dry_run):
     real_paths = get_links_as_real_paths_for(build_dirs)
     repo_paths = get_dirs(repo_dir)
     filtered_paths = get_filtered_paths(repo_paths, real_paths)
@@ -12,7 +14,8 @@ def purge(repo_dir, build_dirs):
     df0 = df(repo_dir)
     for path in filtered_paths:
         print(f'Delete {path}')
-        rmdir(path)
+        if not dry_run:
+            rmdir(path)
     df1 = df(repo_dir)
 
     print_df_diff(df0, df1)
@@ -23,8 +26,9 @@ def print_df_diff(df0, df1):
     diff_gb = (df0.used - df1.used) / 1024 ** 3
     used_gb = df1.used / 1024 ** 3
     free_gb = df1.free / 1024 ** 3
-    used_percent = round(df1.used/df1.total*100)
-    print(f'Total {total_gb:.2f} GB, Diff {diff_gb:.2f} GB, Used {used_gb:.2f} GB {used_percent}%, Free {free_gb:.2f} GB')
+    used_percent = round(df1.used / df1.total * 100)
+    print(
+        f'Total {total_gb:.2f} GB, Diff {diff_gb:.2f} GB, Used {used_gb:.2f} GB {used_percent}%, Free {free_gb:.2f} GB')
 
 
 def df(repo_dir):
@@ -81,7 +85,16 @@ def get_links_as_real_paths(dir_name):
     return real_paths
 
 
+def get_args():
+    parser = argparse.ArgumentParser(description='interface with jira')
+    parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
+    args = parser.parse_args()
+    return args
+
+
 def main():
+    args = get_args()
+
     build_dirs = [
         '/work/dev/*/_build/',
         '/work/dev/*/_repo/',
@@ -89,7 +102,7 @@ def main():
         '/work/dev/*/*/_repo/',
     ]
     repo_dir = '/home/jmancewicz/packman-repo/chk'
-    purge(repo_dir, build_dirs)
+    purge(repo_dir, build_dirs, args.dry_run)
 
 
 main()

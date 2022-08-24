@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import os
 import subprocess
 import sys
 import functools
@@ -35,6 +36,25 @@ STATUS_LIST = {
     'work-complete',
 }
 
+use_cache_data = True
+PRIORITY_MAP = {
+    'showstopper': '8',
+    'p0-must-have': '7',
+    'p1-should-have': '6',
+    'p2-nice-to-have': '9',
+    'unprioritized': '10'
+}
+ISSUE_TYPES = {
+    'epic': 'Epic',
+    'task': 'Task',
+    'sub-task': 'Sub-task',
+    'story': 'Story',
+    'bug': 'Bug',
+    'feedback': 'Feedback',
+    'feature-request': 'Feature Request',
+    'feature': 'Feature'
+}
+
 
 def print_json(name, data):
     print('#' * 100)
@@ -55,7 +75,9 @@ def get_priorities():
     return priorities
 
 
-PRIORITY_MAP = get_priorities()
+if not use_cache_data:
+    PRIORITY_MAP = get_priorities()
+    print(f'PRIORITY_MAP = {PRIORITY_MAP}')
 
 
 def get_issue_types():
@@ -99,16 +121,20 @@ class argList(list):
 
 
 parser = argparse.ArgumentParser(description='interface with jira')
-ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'update']
+ACTION_CHOICES = ['create', 'list', 'show', 'dump', 'delete', 'update', 'git']
 parser.add_argument('action', type=str, nargs=1, help='ogn files', choices=argList(ACTION_CHOICES))
 
-ISSUE_TYPES = get_issue_types()
+if not use_cache_data:
+    ISSUE_TYPES = get_issue_types()
+    print(f'ISSUE_TYPES = {ISSUE_TYPES}')
+
 parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=argList(ISSUE_TYPES.keys()),
                     required=IN_CREATE)
 
 parser.add_argument('-k', '--keys', type=str, nargs='?')
 parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_LIST))
-parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
+parser.add_argument('-p', '--priority', type=str, nargs='?',
+                    choices=argList(PRIORITY_MAP.keys()), default='p1-should-have')
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?')
@@ -119,6 +145,9 @@ parser.add_argument('-T', '--tag-anna', action='store_true', help='tag Anna Minx
 parser.add_argument('-P', '--parent-key', type=str, nargs='?')
 parser.add_argument('-C', '--children-of-keys', action='store_true', help='operate on children of '
                                                                           '--keys')
+parser.add_argument('-b', '--checkout', action='store_true', help='make a branch')
+parser.add_argument('--commit', action='store_true', help='commit')
+
 parser.add_argument('-R', '--recursive', action='store_true', help='include children of --keys')
 parser.add_argument('-S', '--sort-by-key', action='store_true', help='sort by key not parenting')
 
@@ -275,7 +304,7 @@ def get_name(item):
 def make_branch_name(key, summary, issue_type):
     if issue_type.lower() not in ['bug', 'task']:
         return ''
-    branch = re.sub(r'[^\w-]+', '-', summary).strip('-').lower()
+    branch = re.sub(r'[^\w.\-]+', '-', summary).strip('-').lower()
     return f'{key}-{branch}'
 
 
@@ -295,7 +324,7 @@ def list_issues(issues, all, sort_by_key):
                 'assignee': get_name(f.get('assignee')),
                 'issue-type': f['issuetype']['name'],
                 'priority': f['priority']['name'],
-                'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
+                # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
                 'status': f['status']['name'],
                 'url': f"https://nvidia-omniverse.atlassian.net/browse/{issue['key']}",
                 'branch': make_branch_name(issue.get('key'), f.get('summary'),
@@ -307,12 +336,6 @@ def list_issues(issues, all, sort_by_key):
                    all or ('Closed' not in issue['status'] and 'Archived' not in issue['status'])]
 
     print_table(issues_list, sort_by_key, get_issue_color)
-
-    # for issue in issues:
-    #     if issue['key'] == 'OM-53912':
-    #         f = issue['fields']
-    #         for key, value in f.items():
-    #             print(key, value)
 
 
 def cmp(x, y):
@@ -603,6 +626,30 @@ def __show__(keys):
         print_link(key)
 
 
+def __git_checkout__(keys):
+    assert len(keys) == 1
+    for key in keys:
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        r = requests.get(url, headers=HEADER)
+        data = r.json()
+        description = data['fields']['description']
+
+        branch = make_branch_name(key, description, "Task")
+        os.system(f'git checkout -b {branch}')
+
+
+def __git_commit__(keys):
+    assert len(keys) == 1
+    for key in keys:
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        r = requests.get(url, headers=HEADER)
+        data = r.json()
+        description = data['fields']['description']
+
+        comment = f'{key} {description}'
+        os.system(f'git commit -m "{comment}"')
+
+
 def main():
     keys = get_keys(args.keys)
 
@@ -619,15 +666,16 @@ def main():
             args.description = args.summary
         keys = __create__(args.issue_type, args.summary, args.description, args.dry_run)
         __tag_anna__(keys, args.dry_run)
+        __priority__(keys, args.priority, args.dry_run)
 
     if args.action[0] == 'update':
         if args.tag_anna:
             __tag_anna__(keys, args.dry_run)
+        if args.priority:
+            __priority__(keys, args.priority, args.dry_run)
     if args.action[0] == 'update' or args.action[0] == 'create':
         if args.comment:
             __comment__(keys, args.comment, args.dry_run)
-        if args.priority:
-            __priority__(keys, args.priority, args.dry_run)
         if args.status:
             __status__(keys, args.status, args.dry_run)
         if args.assign_to_me:
@@ -643,6 +691,13 @@ def main():
 
     if args.action[0] == 'show':
         __show__(keys)
+
+    if args.action[0] == 'git' or args.action[0] == 'create':
+        if args.git_checkout:
+            __git_checkout__(keys)
+
+        if args.git_commit:
+            __git_commit__(keys)
 
 
 main()

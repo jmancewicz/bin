@@ -101,7 +101,7 @@ function log_build() {
     echo "$@"
 
     # set BUILD_NUMBER to disable -it in linbuild.sh
-    export BUILD_NUMBER=2112
+    export BUILD_NUMBER="2112.0 set BUILD_NUMBER to disable -it in linbuild.sh"
 
     log_time "$@"
 
