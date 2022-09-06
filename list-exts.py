@@ -45,15 +45,17 @@ def get_ext(ext_file):
 
     if version is not None:
         target = 'unknown'
+        location = 'cache' if "/.cache/ov" in ext_file else 'packman-repo'
+
         if 'source/extensions' in ext_file:
             target = colored('source', 'green')
 
         elif 'debug/' in ext_file:
-            target = colored('packman-repo (debug)', 'red')
+            target = colored(f'{location} (debug)', 'red')
         elif 'release/' in ext_file:
-            target = colored('packman-repo (release)', 'yellow')
+            target = colored(f'{location} (release)', 'yellow')
         else:
-            target = colored('packman-repo (generic)', 'blue')
+            target = colored(f'{location} (generic)', 'blue')
  
         exts = [f'{name}-{version} {target} {ext_file}' for name in names]
     else:
@@ -63,8 +65,9 @@ def get_ext(ext_file):
 
 def get_etx_files():
     files = glob.glob('./**/extension.toml', recursive=True)
+    cache_files = glob.glob('/home/jmancewicz/.cache/ov/exts/**/extension.toml', recursive=True)
 
-    files = [os.path.realpath(file) for file in files]
+    files = [os.path.realpath(file) for file in files + cache_files]
     files = list(set(files))
     return files
 

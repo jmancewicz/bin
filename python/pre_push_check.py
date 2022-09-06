@@ -25,6 +25,7 @@ def main(exts=()):
     comment = branches[-1]['comment']
     user = branches[-1]['user']
     comments = make_changelog_comments(branches)
+
     print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
 
     files = get_changed_files(reference_branch)
@@ -74,8 +75,8 @@ def make_changelog_comments(branches):
 
 
 def clean_up_comment(comment):
-    comment = re.sub(r'^OM-\d+', '', comment)
     comment = re.sub(r'\([^()]*\)\s*', '', comment)
+    comment = re.sub(r'^OM-\d+', '', comment)
     comment = comment.strip(' ')
     return f'- {comment}'
 
@@ -157,6 +158,7 @@ def add_changelog_entry(file_name, ext_version, today_date, comments):
     text = re.sub(fr'(##\s*\[\d+\.\d+\.\d+]\s*-\s*\d+-\d+-\d+)',
                   fr'## [{ext_version}] - {today_date}\n'
                   fr'### Changed\n{comments}\n\n\1', text, count=1)
+
     with open(file_name, 'w') as fp:
         fp.write(text)
 

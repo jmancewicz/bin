@@ -75,12 +75,13 @@ def open_last(partial_name):
     """
 
     root = os.getcwd()
-    path = f"{root}/source/extensions"
+    # path = f"{root}/source/extensions"
+    path = f"{root}"
     # path = f"/work/usd"
     file = get_last_saved_file(path, partial_name)
 
 #    file = 'omniverse://avatar.ov.nvidia.com/Assets/mark/assets/animation/mark_animation_hi_published.usda'
-    print('##', file)
+    print(file)
     log_time()
 
     if has_usd:
@@ -90,7 +91,7 @@ def open_last(partial_name):
 
 
 def get_last_saved_file(path, partial_name):
-    args = fr"find {path} -name {partial_name}\*.usda -or -name {partial_name}\*.usd | xargs ls -1t"
+    args = fr"find {path} -name {partial_name}\*.usda -or -name {partial_name}\*.usd | xargs ls -1t | grep -v _build"
 
     process = subprocess.Popen(args, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = process.communicate()
@@ -100,10 +101,6 @@ def get_last_saved_file(path, partial_name):
 
 def main():
     part = sys.argv[1] if len(sys.argv) > 1 else ''
-
-    print('#' * 100)
-    print(sys.argv)
-    print('#' * 100)
     open_last(part)
 
 

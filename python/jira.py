@@ -23,6 +23,8 @@ HEADER = {'Authorization': f'Basic {AUTH}', 'Content-Type': 'application/json'}
 
 PROJECT_KEY = "OM"
 
+SPRINT_ID = "customfield_10004"
+
 STATUS_LIST = {
     'automated-testing-bypass',
     'backlog',
@@ -133,8 +135,7 @@ parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=argList(I
 
 parser.add_argument('-k', '--keys', type=str, nargs='?')
 parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_LIST))
-parser.add_argument('-p', '--priority', type=str, nargs='?',
-                    choices=argList(PRIORITY_MAP.keys()), default='p1-should-have')
+parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
 parser.add_argument('-d', '--description', type=str, nargs='?')
@@ -298,7 +299,9 @@ def __create__(issue_type, summary, description, dry_run):
 
 
 def get_name(item):
-    return item.get('displayName') if item is not None else 'None'
+    name = item.get('displayName') if item is not None else 'None'
+    name = re.sub(r'\s\(.*\)', '', name)
+    return name
 
 
 def make_branch_name(key, summary, issue_type):
@@ -306,6 +309,21 @@ def make_branch_name(key, summary, issue_type):
         return ''
     branch = re.sub(r'[^\w.\-]+', '-', summary).strip('-').lower()
     return f'{key}-{branch}'
+
+
+def get_priority(text):
+    text = text.split(' ')[0]
+    text = text.replace(r'Unprioritized', '--')
+    return text
+
+
+def get_sprint(f):
+    data = f.get(SPRINT_ID)
+    if data is None or len(data) == 0:
+        return "--"
+    names = [d.get("name") for d in data]
+    last_sprint = names[-1]
+    return last_sprint
 
 
 def list_issues(issues, all, sort_by_key):
@@ -323,15 +341,17 @@ def list_issues(issues, all, sort_by_key):
                 'creator': get_name(f.get('creator')),
                 'assignee': get_name(f.get('assignee')),
                 'issue-type': f['issuetype']['name'],
-                'priority': f['priority']['name'],
+                'priority': get_priority(f['priority']['name']),
                 # 'progress': f"{f['progress']['progress']}/{f['progress']['total']}",
                 'status': f['status']['name'],
+                'sprint': get_sprint(f),
                 'url': f"https://nvidia-omniverse.atlassian.net/browse/{issue['key']}",
-                'branch': make_branch_name(issue.get('key'), f.get('summary'),
-                                           f['issuetype']['name']),
+                # 'branch': make_branch_name(issue.get('key'), f.get('summary'),
+                #                            f['issuetype']['name']),
             }
         )
 
+        # print(json.dumps(f, indent=4))
     issues_list = [issue for issue in issues_list if
                    all or ('Closed' not in issue['status'] and 'Archived' not in issue['status'])]
 
@@ -626,27 +646,29 @@ def __show__(keys):
         print_link(key)
 
 
-def __git_checkout__(keys):
+def __checkout__(keys):
     assert len(keys) == 1
     for key in keys:
         url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
         r = requests.get(url, headers=HEADER)
         data = r.json()
-        description = data['fields']['description']
+        # description = data['fields']['description']
+        summary = data['fields']['summary']
 
-        branch = make_branch_name(key, description, "Task")
+        branch = make_branch_name(key, summary, "Task")
         os.system(f'git checkout -b {branch}')
 
 
-def __git_commit__(keys):
+def __commit__(keys):
     assert len(keys) == 1
     for key in keys:
         url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
         r = requests.get(url, headers=HEADER)
         data = r.json()
-        description = data['fields']['description']
+        # description = data['fields']['description']
+        summary = data['fields']['summary']
 
-        comment = f'{key} {description}'
+        comment = f'{key} {summary}'
         os.system(f'git commit -m "{comment}"')
 
 
@@ -666,7 +688,8 @@ def main():
             args.description = args.summary
         keys = __create__(args.issue_type, args.summary, args.description, args.dry_run)
         __tag_anna__(keys, args.dry_run)
-        __priority__(keys, args.priority, args.dry_run)
+        priority = args.priority if args.priority else 'p1-should-have'
+        __priority__(keys, priority, args.dry_run)
 
     if args.action[0] == 'update':
         if args.tag_anna:
@@ -693,11 +716,11 @@ def main():
         __show__(keys)
 
     if args.action[0] == 'git' or args.action[0] == 'create':
-        if args.git_checkout:
-            __git_checkout__(keys)
+        if args.checkout:
+            __checkout__(keys)
 
-        if args.git_commit:
-            __git_commit__(keys)
+        if args.commit:
+            __commit__(keys)
 
 
 main()

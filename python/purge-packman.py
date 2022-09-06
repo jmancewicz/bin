@@ -70,12 +70,20 @@ def get_dirs(dir_name):
 def get_links_as_real_paths_for(build_dirs):
     real_paths = []
     for build_dir in build_dirs:
-        real_paths += get_links_as_real_paths(build_dir)
+        for glob_dir in glob.glob(build_dir):
+            real_paths += get_links_as_real_paths(glob_dir)
     return sorted(real_paths)
 
 
 def get_links_as_real_paths(dir_name):
     real_paths = []
+    for root, dirs, files in os.walk(dir_name, topdown=True):
+        for name in dirs:
+            path = os.path.join(root, name)
+            if os.path.islink(path=path):
+                real_path = os.path.realpath(path)
+                real_paths.append(real_path)
+
     for root, d_names, f_names in os.walk(dir_name):
         for d_name in d_names:
             d_path = os.path.join(root, d_name)
@@ -86,7 +94,7 @@ def get_links_as_real_paths(dir_name):
 
 
 def get_args():
-    parser = argparse.ArgumentParser(description='interface with jira')
+    parser = argparse.ArgumentParser(description='Remove unlinked packman dirs')
     parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
     args = parser.parse_args()
     return args
@@ -102,7 +110,8 @@ def main():
         '/work/dev/*/*/_repo/',
     ]
     repo_dir = '/home/jmancewicz/packman-repo/chk'
-    purge(repo_dir, build_dirs, args.dry_run)
+    purge(repo_dir, build_dirs, True)
+    # purge(repo_dir, build_dirs, args.dry_run)
 
 
 main()
