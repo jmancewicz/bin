@@ -37,8 +37,8 @@ def main(exts=()):
 
     exts += get_extensions_from_files(files)
     exts = [e for e in exts if 'fabric' not in e]
-    exts = list(set(exts))
-    print(exts)
+    exts = list(sorted(set(exts)))
+    print('    Extensions: ' + ', '.join(exts))
     error = 0
     warning = 0
     for ext in exts:
@@ -460,7 +460,7 @@ def get_likely_reference_branch():
                 return branches
 
             # Return if commit is pushed
-            if 'origin/' in comment:
+            if 'origin/main' in comment:
                 return branches
 
             # Return if user changes

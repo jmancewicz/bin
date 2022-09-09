@@ -43,6 +43,7 @@ def find_paths():
         f'{cwd}/_build/{mach}/release/kit/extscore',
         f'{cwd}/_build/{mach}/release/exts',
         f'{cwd}/_repo/deps/',
+        f'{cwd}/_build/{mach}/release/data/Kit/rigging/0.0/exts/3/',
     ]
     for root in roots:
         paths.extend(glob.glob(f'{root}/*'))
@@ -64,6 +65,14 @@ def make_venv(python):
 
 
 def make_links(site_packages, paths):
+    made_links = []
+
+    def already_linked(dir_name:str):
+        for link in made_links:
+            if dir_name.startswith(f'{link}/'):
+                return True
+        return False
+
     for src in paths:
         if os.path.exists(src) and os.path.isdir(src):
 
@@ -72,10 +81,12 @@ def make_links(site_packages, paths):
                 src_dir = os.path.dirname(init)
                 sub_dir = os.path.relpath(src_dir, src)
 
-                # usdrt is a sub dir of python. Let's remove python from that path
-                if sub_dir.startswith('python/'):
-                    sub_dir = sub_dir[7:]
+                for removable_dir in ('python/', 'pip_prebundle/'):
+                    if sub_dir.startswith(removable_dir):
+                        l = len(removable_dir)
+                        sub_dir = sub_dir[l:]
 
+                # sub_dir = os.path.split(src_dir)[-1]
                 dst_dir = os.path.join(site_packages, sub_dir)
 
                 if os.path.exists(dst_dir):
@@ -83,8 +94,14 @@ def make_links(site_packages, paths):
                 root = os.path.dirname(sub_dir)
                 root = os.path.join(site_packages, root)
 
+                if already_linked(src_dir):
+                    continue
+                made_links.append(src_dir)
+
                 os.makedirs(root, exist_ok=True)
-                print(src_dir, dst_dir)
+                if 'numpy' in src_dir:
+                    print(src_dir, dst_dir, sub_dir)
+
                 os.symlink(src_dir, dst_dir)
 
 

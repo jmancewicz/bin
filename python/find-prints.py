@@ -15,7 +15,7 @@ def find_prints(lines, names_only):
         if current_file is None:
             continue
 
-        m = re.match(r'\+.*\b(print|printf|cout)\b', line)
+        m = re.match(r'\+.*(\sprint\b|\sprintf\b|\bcout\b)', line)
         if m:
             if names_only:
                 print(current_file)
