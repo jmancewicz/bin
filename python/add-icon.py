@@ -5,6 +5,7 @@ import subprocess
 ICON_FILE = '/home/jmancewicz/.local/share/omniverse/Kit/omniverse_256.png'
 #ICON_FILE = '/home/jmancewicz/.local/share/omniverse/Kit/omniverse_logo.svg'
 #ICON_FILE = 'omniverse.svg'
+ICON_FILE = 'omniverse_256.png'
 APPS_DIR = '/home/jmancewicz/.local/share/applications'
 
 
@@ -41,7 +42,7 @@ def get_text(wm_class, command, icon_file):
     Terminal=true
     Type=Application
     Categories=Development;Graphics;
-    StartupNotify=true    
+    StartupNotify=true
     StartupWMClass="{wm_class}"
     """
     return text

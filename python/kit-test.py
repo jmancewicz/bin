@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import os
+import argcomplete
+
+TEST_PATH = "./_build/linux-x86_64/release/tests-*.sh"
+
+
+def get_args():
+    parser = argparse.ArgumentParser(description='interface with jira')
+
+    parser.add_argument('-l', '--list', action='store_true')
+    tests = list(sorted(get_test_files().keys()))
+    parser.add_argument('-f', '--file', type=str, nargs='+', choices=tests)
+
+    argcomplete.autocomplete(parser)
+    parsed_args = parser.parse_args()
+    return parsed_args
+
+
+def get_test_files():
+    tests = glob.glob(TEST_PATH)
+    tests = [os.path.basename(test) for test in tests]
+
+    count = {}
+    for test in tests:
+        name = test.split('.')[-2]
+        if name not in count.keys():
+            count[name] = 0
+        count[name] += 1
+
+    output = {}
+    for test in tests:
+        name = test.split('.')[-2]
+        if count[name] > 1:
+            name = '.'.join(test.split('.')[-3:-1])
+        output[name] = test
+
+    return output
+
+
+if __name__ == '__main__':
+    args = get_args()
+    if args.list:
+        print('\n'.join(sorted(get_test_files().keys())))
+
+    if args.file:
+        for file in args.file:
+            full_file = get_test_files().get(file)
+            command = f'./repo.sh test -f {full_file}'
+            print(command)
+            res = os.system(command)
+            print("Returned Value: ", res)

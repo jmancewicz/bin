@@ -2,7 +2,7 @@ import argparse
 import datetime
 import re
 from os import listdir, getcwd
-from os.path import isdir, join
+from os.path import isdir, join, exists
 
 import omni.kit.app
 import omni.kit.pipapi
@@ -143,7 +143,9 @@ def limit_to_mine(table):
 
 
 def get_local_extensions(path):
-    directories = [f for f in listdir(path) if isdir(join(path, f))]
+    if not exists(path):
+        return []
+    directories = [f for f in listdir(path) if exists(join(path, f)) and isdir(join(path, f))]
     return directories
 
 
@@ -169,7 +171,13 @@ def print_extension(table, show_other_devs, all_versions, every_extension):
 
 
 def filter_table(pattern, table):
-    table = list(filter(lambda x: pattern in x['name'], table))
+    print(pattern)
+#    print(table)
+    for x in table:
+        if x.get('name') is not None and pattern in x.get('name'):
+            print(x.get('name'))
+    table = list(filter(lambda x: x.get('name') is not None and pattern in x.get('name'), table))
+    print(table)
     return table
 
 

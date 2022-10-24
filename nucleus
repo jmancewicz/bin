@@ -5,6 +5,6 @@ set -e
 SCRIPT_DIR=$(dirname ${BASH_SOURCE})
 # cd "$SCRIPT_DIR"
 
-kit=/work/dev/kit-animation-tools/kit/_build/linux-x86_64/release/kit
+kit=/work/dev/kit-rigging-operators/kit/_build/linux-x86_64/release/kit
 script="$SCRIPT_DIR/python/nucleus.py ""$@"
 exec "$kit" --empty --enable omni.kit.registry.nucleus --enable omni.kit.pipapi --exec "$script"

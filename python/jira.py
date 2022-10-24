@@ -135,6 +135,7 @@ parser.add_argument('-i', '--issue-type', type=str, nargs='?', choices=argList(I
 
 parser.add_argument('-k', '--keys', type=str, nargs='?')
 parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_LIST))
+parser.add_argument('-t', '--status', type=str, nargs='?', choices=argList(STATUS_LIST))
 parser.add_argument('-p', '--priority', type=str, nargs='?', choices=argList(PRIORITY_MAP.keys()))
 parser.add_argument('-c', '--comment', type=str, nargs='?', required=IN_COMMENT)
 parser.add_argument('-s', '--summary', type=str, nargs='?', required=IN_CREATE)
@@ -144,6 +145,7 @@ parser.add_argument('-m', '--assign-to-me', action='store_true', help='assign is
 parser.add_argument('-n', '--dry-run', action='store_true', help='dry run')
 parser.add_argument('-T', '--tag-anna', action='store_true', help='tag Anna Minx')
 parser.add_argument('-P', '--parent-key', type=str, nargs='?')
+parser.add_argument('-K', '--component', type=str, nargs='?')
 parser.add_argument('-C', '--children-of-keys', action='store_true', help='operate on children of '
                                                                           '--keys')
 parser.add_argument('-b', '--checkout', action='store_true', help='make a branch')
@@ -524,6 +526,31 @@ def __priority__(keys, priority, dry_run):
         print_link(key)
 
 
+def __component__(keys, component, dry_run):
+    # {"update": {"components": [{"add": {"name": "GAME_UI"}}, {"add": {"name": "AUDITLOG"}}]}}
+
+    data = {
+        "fields": {
+            "component": [
+                {
+                    "add": {
+                        "name": component
+                    }
+                }
+            ]
+        }
+    }
+
+    for key in keys:
+        url = f'https://nvidia-omniverse.atlassian.net/rest/api/2/issue/{key}'
+        if dry_run:
+            print(f'{url}, headers={HEADER}, data={json.dumps(data)}')
+            continue
+        r = requests.put(url, headers=HEADER, data=json.dumps(data))
+        print(f"Setting component {component} for {key}")
+        print_link(key)
+
+
 def __set_parent_key__(keys, parent_key, dry_run):
     data = {
         "fields": {
@@ -672,6 +699,7 @@ def __commit__(keys):
         os.system(f'git commit -m "{comment}"')
 
 
+
 def main():
     keys = get_keys(args.keys)
 
@@ -696,6 +724,8 @@ def main():
             __tag_anna__(keys, args.dry_run)
         if args.priority:
             __priority__(keys, args.priority, args.dry_run)
+        if args.component:
+            __component__(keys, args.component, args.dry_run)
     if args.action[0] == 'update' or args.action[0] == 'create':
         if args.comment:
             __comment__(keys, args.comment, args.dry_run)

@@ -31,7 +31,7 @@ def main(exts=()):
     files = get_changed_files(reference_branch)
     files = list(filter(lambda line: '/gen/' not in line, files))
 
-    print('    ' + '\n    '.join(files))
+    # print('    ' + '\n    '.join(files))
 
     list_ogn_changes(reference_branch)
 
@@ -43,7 +43,14 @@ def main(exts=()):
     warning = 0
     for ext in exts:
         print('')
+        if not os.path.exists(f'source/extensions/{ext}'):
+            print(text2art(f'{ext} is removed'))
+            continue
+
         print(text2art(ext))
+
+        ext_files = list(filter(lambda x: x.startswith(f'source/extensions/{ext}/'), files))
+        print('    ' + '\n    '.join(ext_files))
 
         error += check_commit_has_jira_issue()
 
@@ -70,7 +77,9 @@ def main(exts=()):
 
 
 def make_changelog_comments(branches):
-    comments = '\n'.join([clean_up_comment(b['comment']) for b in branches[-2::-1]])
+    comments = [clean_up_comment(b['comment']) for b in branches[-2::-1]]
+    comments = list(filter(lambda line: not line.startswith('- --'), comments))
+    comments = '\n'.join(comments)
     return comments
 
 
@@ -145,7 +154,7 @@ def update_changelog_date(file_name, ext_version, today_date):
 def ask_update_changelog_date(file_name, ext_version, today_date):
     ch = get_char(
         f'Would you like to update the date to today for version {ext_version} in {file_name}',
-        'y/N/q')
+        'Yes/no/quit')
     if ch == 'q':
         exit(1)
     if ch == 'y':
@@ -153,6 +162,7 @@ def ask_update_changelog_date(file_name, ext_version, today_date):
 
 
 def add_changelog_entry(file_name, ext_version, today_date, comments):
+    print(file_name)
     with open(file_name) as fp:
         text = fp.read()
     text = re.sub(fr'(##\s*\[\d+\.\d+\.\d+]\s*-\s*\d+-\d+-\d+)',
@@ -165,7 +175,7 @@ def add_changelog_entry(file_name, ext_version, today_date, comments):
 
 def ask_add_changelog_entry(file_name, ext_version, today_date, comments):
     ch = get_char(f'Would you like to edit the entry for version {ext_version} in '
-                  f'{file_name}', 'y/N/q')
+                  f'{file_name}', 'yes/No/quit')
 
     if ch == 'q':
         exit(1)
@@ -186,7 +196,7 @@ def check_icon_exist(ext) -> int:
         f'source/extensions/{ext}/data/icon.svg'
     ]
 
-    file_names = [get_git_file(f) for f in file_names if get_git_file(f) is not None]
+    # file_names = [get_git_file(f) for f in file_names if get_git_file(f) is not None]
 
     error = check_file_name_exists(ext, file_names)
     return error
@@ -194,7 +204,7 @@ def check_icon_exist(ext) -> int:
 
 def check_preview_exist(ext) -> int:
     file_name = f'source/extensions/{ext}/data/preview.png'
-    file_name = get_git_file(file_name)
+    # file_name = get_git_file(file_name)
     error = check_file_name_exists(ext, file_name)
     return error
 
@@ -215,7 +225,7 @@ def compare_versions(old_version, new_version):
         return 'single'
 
     signs = np.sign(new_ver - old_ver)
-    for sign, version in zip(signs, ('major', 'minor', 'tiny')):
+    for sign, version in zip(signs, ('big', 'little', 'tiny')):
         if sign == -1:
             print(colored(f'    Version regression from {old_version} to {new_version}.', 'red'))
             assert False
@@ -227,7 +237,7 @@ def compare_versions(old_version, new_version):
 def check_readme_updated(ext, files, reference_branch) -> int:
     old_version, new_version = get_versions(ext, reference_branch)
     version_change = compare_versions(old_version, new_version)
-    ask_edit = version_change in ('major', 'minor')
+    ask_edit = version_change in ('big', 'little', 'tiny')
 
     file_name = f'source/extensions/{ext}/docs/README.md'
     file_name = get_git_file(file_name)
@@ -354,13 +364,13 @@ def check_file_name_exists(ext, file_names) -> int:
             if os.path.exists(file_name):
                 return 0
 
-    print(colored(f'File_Name {file_names} missing for extension {ext}.', 'red'))
+    print(colored(f'File name {file_names} missing for extension {ext}.', 'red'))
     return 1
 
 
 def check_file_name_in_files(ext, file_name, files, ask_edit) -> int:
     if file_name not in files:
-        print(colored(f'File_Name {file_name} not changed for extension {ext}.', 'yellow'))
+        print(colored(f'File name {file_name} not changed for extension {ext}.', 'yellow'))
         if ask_edit:
             ask_to_edit(file_name)
         return 1
@@ -368,7 +378,7 @@ def check_file_name_in_files(ext, file_name, files, ask_edit) -> int:
 
 
 def ask_to_edit(file_name):
-    ch = get_char(f'Would you like to edit {file_name}', 'y/N/q')
+    ch = get_char(f'Would you like to edit {file_name}', 'yes/No/quit')
     if ch == 'q':
         exit(1)
     if ch == 'y':
@@ -376,19 +386,27 @@ def ask_to_edit(file_name):
 
 
 def ask_to_bump(file_name, version):
-    ch = get_char(f'Would you like to bump {file_name} {version}', 'm/t/N/q')
+    ch = get_char(f'Would you like to bump {file_name} {version}', 'big/little/tiny/No/quit')
     if ch == 'q':
         exit(1)
-    if ch in ['m', 't']:
+    if ch in ['b', 'l', 't']:
         bump_version(file_name, version, ch)
 
 
 def bump_version(file_name, version, which):
-    index = 1 if which == 'm' else 2
+    if which == 'b':
+        index = 0
+    elif which == 'l':
+        index = 1
+    else:
+        index = 2
+
+
     new_version = [int(x) for x in version.split('.')]
     new_version[index] += 1
-    if index == 1:
-        new_version[2] = 0
+
+    for i in range(index + 1, 3):
+        new_version[i] = 0
     new_version = [str(x) for x in new_version]
     new_version = '.'.join(new_version)
 
@@ -408,7 +426,7 @@ def get_char(text, chars):
         ch = 'n'
     ch = ch.lower()
 
-    default = re.findall(r'([A-Z])', chars)
+    default = re.findall(r'\b([A-Z])', chars)
     assert len(default) == 1
     default = default[0].lower()
 
@@ -416,6 +434,7 @@ def get_char(text, chars):
     if ch not in chars:
         ch = default
 
+    print()
     return ch
 
 
@@ -428,8 +447,11 @@ def get_extensions_from_files(files) -> list:
     return list(sorted(exts))
 
 
-def get_changed_files(reference_branch):
-    return exec_command(['git', 'diff', '--name-only', reference_branch])
+def get_changed_files(reference_branch, path=None):
+    command = ['git', 'diff', '--name-only', reference_branch]
+    if path is not None:
+        command.append(path)
+    return exec_command(command)
 
 
 def get_user_name():
@@ -529,6 +551,8 @@ def list_ogn_changes(reference_branch) -> bool:
         old = flatten_json(old)
 
         new = get_file_name_text('HEAD', ogn_file_name)
+        if len(new) == 0:
+            return True
         new = json.loads(new)
         new = flatten_json(new)
 

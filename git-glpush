@@ -1,6 +1,7 @@
 foo () {
 #!/bin/bash
-    local FORCE=true
+    local FORCE=false
+    local WIP=false
 
     for i in "$@"; do
       case $i in
@@ -10,6 +11,10 @@ foo () {
           ;;
         -s=*|--searchpath=*)
           SEARCHPATH="${i#*=}"
+          shift # past argument=value
+          ;;
+        -w|--wip)
+          WIP=true
           shift # past argument=value
           ;;
         -*|--*)
@@ -31,12 +36,14 @@ foo () {
     #    exit 1
     fi
 
-    ~/bin/python/pre_push_check.py
-    retVal=$?
-    if [ $retVal -ne 0 ]; then
-        echo Failed Pre-push-check
-        if ! "$FORCE"; then
-            exit 1
+    if ! "$WIP"; then
+        ~/bin/python/pre_push_check.py
+        retVal=$?
+        if [ $retVal -ne 0 ]; then
+            echo Failed Pre-push-check
+            if ! $FORCE; then
+                exit 1
+            fi
         fi
     fi
 
