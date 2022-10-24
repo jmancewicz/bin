@@ -25,7 +25,8 @@ def main(fix: bool):
     # check_not_in_scripts(fix)
     # check_not_imported(fix)
     # check_for_tests_init(fix)
-    check_for_scan_for_test_modules(fix)
+    # check_for_scan_for_test_modules(fix)
+    check_premake(fix)
 
 
 def purge_pycache(fix: bool):
@@ -111,6 +112,63 @@ scan_for_test_modules = True
 
     with open(file_name, 'w') as fp:
         fp.write(text)
+
+
+def check_premake(fix: bool):
+    test_dirs = get_test_dirs()
+
+    for test_dir in test_dirs:
+        path = test_dir.split(os.path.sep)
+        path = os.path.sep.join(path[:3])
+        premake = f'{path}/premake5.lua'
+        has_scripts = False
+        scripts_line_number = 0
+        has_tests = False
+        tests_line_number = 0
+        with open(premake) as fp:
+            lines = fp.readlines()
+            in_link = False
+            for line_number, line in enumerate(lines):
+                if line.strip(' \t\n').startswith('}'):
+                    in_link = False
+
+                if in_link:
+                    if 'python/scripts' in line:
+                        has_scripts = True
+                        scripts_line_number = line_number
+
+                    if 'python/tests' in line:
+                        has_tests = True
+                        tests_line_number = line_number
+
+                if line.strip(' \t\n').startswith('repo_build.prebuild_link {'):
+                    in_link = True
+
+        if not has_tests:
+            print(f'{premake} does not link python/tests')
+
+        if not has_scripts:
+            print(f'{premake} does not link python/scripts. You need to fix this manually',
+                  'X' * 100)
+        elif fix:
+            line = lines[scripts_line_number]
+            text = '{ "python/scripts", ogn.python_target_path .. "/scripts" },'
+            line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+            lines[scripts_line_number] = line
+
+            if has_tests:
+                line = lines[tests_line_number]
+                text = '{ "python/tests", ogn.python_target_path .. "/tests" },'
+                line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+                lines[tests_line_number] = line
+            else:
+                line = lines[scripts_line_number]
+                text = '{ "python/tests", ogn.python_target_path .. "/tests" },'
+                line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+                lines.insert(scripts_line_number + 1, line)
+
+            with open(premake, 'w') as fp:
+                fp.writelines(lines)
 
 
 def get_test_dirs():
