@@ -21,12 +21,53 @@ def get_args():
 
 def main(fix: bool):
     os.system('git reset --hard')
-    # purge_pycache(fix)
-    # check_not_in_scripts(fix)
-    # check_not_imported(fix)
-    # check_for_tests_init(fix)
-    # check_for_scan_for_test_modules(fix)
+    purge_pycache(fix)
+    check_has_scripts_dir(fix)
+    check_not_in_scripts(fix)
+    check_not_imported(fix)
+    check_for_tests_init(fix)
+    check_for_scan_for_test_modules(fix)
     check_premake(fix)
+
+
+def check_has_scripts_dir(fix: bool):
+    python_dirs = get_python_dirs()
+    for python_dir in python_dirs:
+        python_files = glob.glob(f'{python_dir}/*.py')
+        python_files = list(filter(lambda x: not x.endswith('/__init__.py'), python_files))
+        scripts_dir = f'{python_dir}/scripts'
+        tests_dir = f'{python_dir}/tests'
+        if len(python_files) > 0 and not os.path.exists(scripts_dir):
+            script_files = filter(lambda x: not os.path.basename(x).startswith('test'),
+                                  python_files)
+            test_files = filter(lambda x: os.path.basename(x).startswith('test'), python_files)
+            script_files = ' '.join(script_files)
+            test_files = ' '.join(test_files)
+            if script_files:
+                print(f'Make the dir {scripts_dir} and move {script_files} to it')
+            if test_files:
+                print(f'Make the dir {tests_dir} and move {test_files} to it')
+            if fix:
+                if script_files:
+                    os.mkdir(scripts_dir)
+                    os.system(f'git mv {script_files} {scripts_dir}')
+
+                    init = f'{python_dir}/__init__.py'
+                    assert os.path.exists(init)
+                    bases = re.findall(r'/(\w+).py', script_files)
+                    with open(init) as fp:
+                        lines = fp.readlines()
+                    output = []
+                    for line in lines:
+                        for base in bases:
+                            line = re.sub(fr'^from \.{base}\b', fr'from .scripts.{base}', line)
+                        output.append(line)
+                    with open(init, 'w') as fp:
+                        fp.writelines(output)
+
+                if test_files:
+                    os.mkdir(tests_dir)
+                    os.system(f'git mv {test_files} {tests_dir}')
 
 
 def purge_pycache(fix: bool):
@@ -48,7 +89,7 @@ def check_not_in_scripts(fix: bool):
 
 def check_not_imported(fix: bool):
     lines = (
-        subprocess.Popen(["git", "grep", r"from \.tests.*import", "*.py"], stdout=subprocess.PIPE)
+        subprocess.Popen(["git", "grep", r"from \.test.*import", "*.py"], stdout=subprocess.PIPE)
         .stdout.read()
         .decode("utf8")
     ).split('\n')
@@ -116,8 +157,10 @@ scan_for_test_modules = True
 
 def check_premake(fix: bool):
     test_dirs = get_test_dirs()
-
     for test_dir in test_dirs:
+        if 'python' not in test_dir:
+            continue
+
         path = test_dir.split(os.path.sep)
         path = os.path.sep.join(path[:3])
         premake = f'{path}/premake5.lua'
@@ -125,10 +168,13 @@ def check_premake(fix: bool):
         scripts_line_number = 0
         has_tests = False
         tests_line_number = 0
+        has_ogn = False
         with open(premake) as fp:
             lines = fp.readlines()
             in_link = False
             for line_number, line in enumerate(lines):
+                if re.match(r'.*\bget_ogn_project_information\b.*', line):
+                    has_ogn = True
                 if line.strip(' \t\n').startswith('}'):
                     in_link = False
 
@@ -151,20 +197,25 @@ def check_premake(fix: bool):
             print(f'{premake} does not link python/scripts. You need to fix this manually',
                   'X' * 100)
         elif fix:
-            line = lines[scripts_line_number]
-            text = '{ "python/scripts", ogn.python_target_path .. "/scripts" },'
-            line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
-            lines[scripts_line_number] = line
+            if has_ogn:
+                line = lines[scripts_line_number]
+                text = '{ "python/scripts", ogn.python_target_path .. "/scripts" },'
+                line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+                lines[scripts_line_number] = line
 
             if has_tests:
-                line = lines[tests_line_number]
-                text = '{ "python/tests", ogn.python_target_path .. "/tests" },'
-                line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
-                lines[tests_line_number] = line
+                if has_ogn:
+                    line = lines[tests_line_number]
+                    text = '{ "python/tests", ogn.python_target_path .. "/tests" },'
+                    line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+                    lines[tests_line_number] = line
             else:
                 line = lines[scripts_line_number]
-                text = '{ "python/tests", ogn.python_target_path .. "/tests" },'
-                line = re.sub(r'(\s*).*\n', fr'\1{text}\n', line)
+                if not line.endswith(r',\n'):
+                    line = line.replace(r'\n', r',\n')
+                    lines[scripts_line_number] = line
+                line = re.sub(r'\bscripts\b', r'tests', line)
+
                 lines.insert(scripts_line_number + 1, line)
 
             with open(premake, 'w') as fp:
@@ -174,6 +225,11 @@ def check_premake(fix: bool):
 def get_test_dirs():
     test_dirs = glob.glob(f'{ROOT}/**/tests', recursive=True)
     return test_dirs
+
+
+def get_python_dirs():
+    python_dirs = glob.glob(f'{ROOT}/**/python', recursive=True)
+    return python_dirs
 
 
 if __name__ == '__main__':

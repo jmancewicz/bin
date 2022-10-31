@@ -10,6 +10,7 @@ TEST_PATH = "./_build/linux-x86_64/release/tests-*.sh"
 def get_args():
     parser = argparse.ArgumentParser(description='interface with jira')
 
+    parser.add_argument('-a', '--all', action='store_true', help='test all files')
     parser.add_argument('-l', '--list', action='store_true')
     tests = list(sorted(get_test_files().keys()))
     parser.add_argument('-f', '--file', type=str, nargs='+', choices=tests)
@@ -45,10 +46,21 @@ if __name__ == '__main__':
     if args.list:
         print('\n'.join(sorted(get_test_files().keys())))
 
+    files = []
     if args.file:
-        for file in args.file:
+        files += args.file
+
+    if args.all:
+        files += sorted(get_test_files().keys())
+
+    if len(files) > 0:
+        results = {}
+        for file in files:
             full_file = get_test_files().get(file)
             command = f'./repo.sh test -f {full_file}'
             print(command)
-            res = os.system(command)
-            print("Returned Value: ", res)
+            result = os.system(command)
+            results[file] = result
+
+        for file, result in results.items():
+            print(f"Returned Value for {file}: {result}")
