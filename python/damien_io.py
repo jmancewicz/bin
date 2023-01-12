@@ -2,16 +2,20 @@
 
 import argparse
 import os
+import re
 import subprocess
 import sys
+import socket
+
+hostname = socket.gethostname()
 
 PIPE = subprocess.PIPE
 
-DAMIEN = 'damien'
-DAMIEN_HOST = f'{DAMIEN}:'
-TO_DAMIEN = 'todamien'
-FROM_DAMIEN = 'fromdamien'
-SEND_TO_DAMIEN = None
+REMOTE = 'bytor' if hostname == 'damien' else 'damien'
+REMOTE_HOST = f'{REMOTE}:'
+TO_REMOTE = f'to{REMOTE}'
+FROM_REMOTE = f'from{REMOTE}'
+SEND_TO_REMOTE = None
 
 
 def rsync(path: str, diff: bool, dry_run: bool):
@@ -23,11 +27,11 @@ def rsync(path: str, diff: bool, dry_run: bool):
 
     print(path)
 
-    src = f'{"" if SEND_TO_DAMIEN else DAMIEN_HOST}{path}'
-    dst = f'{DAMIEN_HOST if SEND_TO_DAMIEN else ""}{path}'
+    src = f'{"" if SEND_TO_REMOTE else REMOTE_HOST}{path}'
+    dst = f'{REMOTE_HOST if SEND_TO_REMOTE else ""}{path}'
 
     if diff:
-        do_diff(src, dst, path)
+        do_diff(path)
     else:
         do_rsync(src, dst, dry_run)
 
@@ -35,50 +39,80 @@ def rsync(path: str, diff: bool, dry_run: bool):
 def do_rsync(src: str, dst: str, dry_run: bool):
     command = ['rsync']
     command += [f'-avz{"n" if dry_run else ""}']
+    command += ['--delete']
     command += [src, dst]
 
     print(' '.join(command))
     subprocess.run(command)
 
 
-def do_diff(src: str, dst: str, path: str):
-    files = get_changed_files(src, dst)
+def do_diff(path: str):
+    output = subprocess.check_output(f'ssh {REMOTE} "find {path} -type f | xargs md5sum"',
+                                     shell=True)
+    remote_files = output.decode().split('\n')
+    remote_files = filter_files(remote_files)
+    remote_files = make_dict(remote_files)
 
+    output = subprocess.check_output(f'find {path} -type f | xargs md5sum', shell=True)
+    local_files = output.decode().split('\n')
+    local_files = filter_files(local_files)
+    local_files = make_dict(local_files)
+
+    local_keys = set(local_files.keys())
+    remote_keys = set(remote_files.keys())
+
+    for file in sorted(local_keys.difference(remote_keys)):
+        print(f'local {file}')
+
+    for file in sorted(remote_keys.difference(local_keys)):
+        print(f'remote {file}')
+
+    for file in sorted(remote_keys.intersection(local_keys)):
+        if local_files[file] != remote_files[file]:
+            print(f'diff {file}')
+            command = f'ssh {REMOTE} "cat {file}" | diff --color -u - {file}'
+            subprocess.run(command, shell=True)
+
+
+def filter_files(files):
+    files = [f for f in files if len(f) > 2]
+    files = list(filter(lambda file: '/.' not in file, files))
+    files = list(filter(lambda file: '/_' not in file, files))
+    files = list(filter(lambda file: '/cmake' not in file, files))
+    files = list(filter(lambda file: '/PACKAGE-DEPS.yaml' not in file, files))
+    return files
+
+
+def make_dict(files):
+    dictionary = {}
     for file in files:
-        command = f'diff {path}{file} < `ssh {DAMIEN} "cat {path}{file}"`'
-        print(command)
-        subprocess.run(command, shell=True)
+        md5sum, filename = re.match(r'(\w+)\s+(.*)', file).groups()
+        dictionary[filename] = md5sum
+    return dictionary
 
 
-def get_changed_files(src: str, dst: str):
-    process = subprocess.Popen(['rsync', '-avn', src, dst], stdout=PIPE, stderr=PIPE)
+def get_linked_dirs():
+    pwd = os.path.realpath(os.getcwd())
+
+    process = subprocess.Popen(['find', '.', '-type', 'l'], stdout=PIPE, stderr=PIPE)
     stdout, stderr = process.communicate()
     files = stdout.decode().split('\n')
     files = [f for f in files if len(f) > 2]
-
-    # slice files to exclude messages
-    files = files[2:-2]
-
-    files = list(filter(lambda file: '__pycache__' not in file, files))
-    files = list(filter(lambda file: 'source/' in file, files))
-
-    print('#' * 20)
-    print('\n'.join(files[:5]))
-    print('#' * 20)
-
+    files = [os.path.realpath(f) for f in files]
+    files = [f for f in files if not f.startswith(pwd)]
+    print('\n'.join(files))
     return files
 
 
 def main():
-    global SEND_TO_DAMIEN
+    global SEND_TO_REMOTE
     exec_name = os.path.basename(sys.argv[0])
-    print(exec_name)
-    if exec_name == TO_DAMIEN:
-        SEND_TO_DAMIEN = True
-    elif exec_name == FROM_DAMIEN:
-        SEND_TO_DAMIEN = False
+    if exec_name == TO_REMOTE:
+        SEND_TO_REMOTE = True
+    elif exec_name == FROM_REMOTE:
+        SEND_TO_REMOTE = False
     else:
-        print(f'Command is neither {TO_DAMIEN} nor {FROM_DAMIEN}')
+        print(f'Command is neither {TO_REMOTE} nor {FROM_REMOTE}')
         exit(1)
 
     parser = argparse.ArgumentParser(description='rsync files with damien')
@@ -86,10 +120,15 @@ def main():
 
     parser.add_argument('-n', '--dry-run', action='store_true', help='dry-run')
     parser.add_argument('-d', '--diff', action='store_true', help='diff')
+    parser.add_argument('-l', '--links', action='store_true', help='rsync sym links sources')
 
     args = parser.parse_args()
 
-    for path in args.paths:
+    paths = args.paths
+    if args.links:
+        paths += get_linked_dirs()
+
+    for path in paths:
         rsync(path, args.diff, args.dry_run)
 
 

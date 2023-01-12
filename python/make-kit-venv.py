@@ -50,6 +50,7 @@ def find_paths():
 
     paths.extend([
         f'{cwd}/_build/{mach}/release/kit/plugins/bindings-python',
+        f'{cwd}/_build/{mach}/release/kit/kernel/py',
     ])
 
     return paths
@@ -75,7 +76,6 @@ def make_links(site_packages, paths):
 
     for src in paths:
         if os.path.exists(src) and os.path.isdir(src):
-
             inits = glob.glob(f'{src}/**/__init__.py', recursive=True)
             for init in inits:
                 src_dir = os.path.dirname(init)

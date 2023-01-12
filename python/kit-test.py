@@ -12,6 +12,7 @@ def get_args():
 
     parser.add_argument('-a', '--all', action='store_true', help='test all files')
     parser.add_argument('-l', '--list', action='store_true')
+    parser.add_argument('-s', '--show', action='store_true')
     tests = list(sorted(get_test_files().keys()))
     parser.add_argument('-f', '--file', type=str, nargs='+', choices=tests)
 
@@ -41,10 +42,15 @@ def get_test_files():
     return output
 
 
-if __name__ == '__main__':
+def main():
     args = get_args()
     if args.list:
         print('\n'.join(sorted(get_test_files().keys())))
+        return
+
+    if args.show:
+        print('\n'.join(sorted(get_test_files().values())))
+        return
 
     files = []
     if args.file:
@@ -64,3 +70,6 @@ if __name__ == '__main__':
 
         for file, result in results.items():
             print(f"Returned Value for {file}: {result}")
+
+if __name__ == '__main__':
+    main()
