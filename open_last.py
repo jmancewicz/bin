@@ -81,6 +81,7 @@ def open_last(partial_name):
     file = get_last_saved_file(path, partial_name)
 
 #    file = 'omniverse://avatar.ov.nvidia.com/Assets/mark/assets/animation/mark_animation_hi_published.usda'
+    file = '/work/dev/kit-rigging-operators/kit/pythonNodesTorus.usda'
     print(file)
     log_time()
 
