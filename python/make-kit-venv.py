@@ -68,7 +68,7 @@ def make_venv(python):
 def make_links(site_packages, paths):
     made_links = []
 
-    def already_linked(dir_name:str):
+    def already_linked(dir_name: str):
         for link in made_links:
             if dir_name.startswith(f'{link}/'):
                 return True
