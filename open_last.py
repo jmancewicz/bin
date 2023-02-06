@@ -81,7 +81,7 @@ def open_last(partial_name):
     file = get_last_saved_file(path, partial_name)
 
 #    file = 'omniverse://avatar.ov.nvidia.com/Assets/mark/assets/animation/mark_animation_hi_published.usda'
-    file = '/work/dev/kit-rigging-operators/kit/pythonNodesTorus.usda'
+#    file = '/work/dev/kit-rigging-operators/kit/pythonNodesTorus.usda'
     print(file)
     log_time()
 
@@ -92,11 +92,16 @@ def open_last(partial_name):
 
 
 def get_last_saved_file(path, partial_name):
-    args = fr"find {path} -name {partial_name}\*.usda -or -name {partial_name}\*.usd | xargs ls -1t | grep -v _build"
-
+    args = fr"find {path} -type f -name {partial_name}\*.usda -or -type f -name {partial_name}\*.usd | grep -v _build | xargs ls -1t"
+    args = fr"find {path} -type f -name {partial_name}\*.usda | grep -v _build | xargs ls -1t"
     process = subprocess.Popen(args, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = process.communicate()
-    file = out.decode().split("\n")[0]
+
+    out = out.decode()
+    out = out.split("\n")
+
+    file = out[0]
+    # print(args)
     return file
 
 

@@ -344,7 +344,9 @@ def get_file_name_text(branch, file_name):
     if branch == 'HEAD':
         text = exec_command(['cat', f'{file_name}'])
     else:
-        text = exec_command(['git', 'show', f'{branch}:{file_name}'])
+        extra = exec_command(['git', 'root', '-r'])
+        extra = extra[0] if len(extra) == 1 else ''
+        text = exec_command(['git', 'show', f'{branch}:{extra}{file_name}'])
     text = '\n'.join(text)
     return text
 

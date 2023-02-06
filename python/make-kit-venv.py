@@ -5,7 +5,7 @@ import os
 import shutil
 from sys import platform
 
-VENV_PATH = '../venv'
+VENV_PATH = '../../venv' if os.path.basename(os.getcwd()) == 'kit' else '../venv'
 
 mach = 'linux-x86_64' if platform.startswith('linux') else 'windows-x86_64'
 

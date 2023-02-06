@@ -15,6 +15,7 @@ def get_args():
     parser.add_argument('-s', '--show', action='store_true')
     tests = list(sorted(get_test_files().keys()))
     parser.add_argument('-f', '--file', type=str, nargs='+', choices=tests)
+    parser.add_argument('-t', '--tests', type=str, nargs='+')
 
     argcomplete.autocomplete(parser)
     parsed_args = parser.parse_args()

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+# PYTHON_ARGCOMPLETE_OK
 
+import argcomplete
 import argparse
 import os
 import re
@@ -47,13 +49,13 @@ def do_rsync(src: str, dst: str, dry_run: bool):
 
 
 def do_diff(path: str):
-    output = subprocess.check_output(f'ssh {REMOTE} "find {path} -type f | xargs md5sum"',
+    output = subprocess.check_output(f'ssh {REMOTE} "find {path} -type f | xargs -d \'\n\' md5sum"',
                                      shell=True)
     remote_files = output.decode().split('\n')
     remote_files = filter_files(remote_files)
     remote_files = make_dict(remote_files)
 
-    output = subprocess.check_output(f'find {path} -type f | xargs md5sum', shell=True)
+    output = subprocess.check_output(f'find {path} -type f | xargs -d \'\n\' md5sum', shell=True)
     local_files = output.decode().split('\n')
     local_files = filter_files(local_files)
     local_files = make_dict(local_files)
@@ -122,6 +124,7 @@ def main():
     parser.add_argument('-d', '--diff', action='store_true', help='diff')
     parser.add_argument('-l', '--links', action='store_true', help='rsync sym links sources')
 
+    argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
     paths = args.paths
