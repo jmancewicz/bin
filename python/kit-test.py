@@ -3,22 +3,25 @@ import argparse
 import glob
 import os
 import argcomplete
+import re
 
 TEST_DIR_PATH = "./_build/linux-x86_64/release"
 TEST_PATH = os.path.join(TEST_DIR_PATH, "tests-*.sh")
 
-hle=r'sed "s,\berror\b,$(tput setaf 1)&$(tput sgr0),gi;' \
-    r' s,\bwarning\b,$(tput setaf 3)&$(tput sgr0),gi;' \
-    r' s,\bbuilding\b,$(tput setaf 2)&$(tput sgr0),gi;' \
-    r' s,\bFAIL\b,$(tput setaf 1)&$(tput sgr0),gi;' \
-    r' s,\bok\b,$(tput setaf 2)&$(tput sgr0),gi;' \
-    r' s,Matched fail patterns in stdout.*,$(tput setaf 1)&$(tput sgr0),gi" '
+hle = r'sed "s,\berror\b,$(tput setaf 1)&$(tput sgr0),gi;' \
+      r' s,\bwarning\b,$(tput setaf 3)&$(tput sgr0),gi;' \
+      r' s,\bbuilding\b,$(tput setaf 2)&$(tput sgr0),gi;' \
+      r' s,\bFAIL\b,$(tput setaf 1)&$(tput sgr0),gi;' \
+      r' s,\bok\b,$(tput setaf 2)&$(tput sgr0),gi;' \
+      r' s,Matched fail patterns in stdout.*,$(tput setaf 1)&$(tput sgr0),gi" '
+
 
 def get_args():
     parser = argparse.ArgumentParser(description='interface with jira')
 
     parser.add_argument('-a', '--all', action='store_true', help='test all files')
     parser.add_argument('-l', '--list', action='store_true')
+    parser.add_argument('-L', '--loud', action='store_true')
     parser.add_argument('-s', '--show', action='store_true')
     tests = list(sorted(get_test_files().keys()))
     parser.add_argument('-f', '--file', type=str, nargs='+', choices=tests)
@@ -50,15 +53,28 @@ def get_test_files():
     return output
 
 
+def get_test_py_files(file):
+    file = re.match(r'tests-(.*).sh', file).group(1)
+    file = f"source/extensions/{file}/python/**/tests/test*.py"
+    files = glob.glob(file, recursive=True)
+    return files
+
+
+def get_tests_in_file(file):
+    with open(file) as fp:
+        lines = fp.readlines()
+
+    tests = []
+    for line in lines:
+        m = re.match(r"^[\w\s]+\bdef (test\w+).*", line)
+        if m:
+            tests.append(m.group(1))
+
+    return tests
+
+
 def main():
     args = get_args()
-    if args.list:
-        print('\n'.join(sorted(get_test_files().keys())))
-        return
-
-    if args.show:
-        print('\n'.join(sorted(get_test_files().values())))
-        return
 
     files = []
     if args.file:
@@ -66,6 +82,22 @@ def main():
 
     if args.all:
         files += sorted(get_test_files().keys())
+
+    if len(files) > 0:
+        if args.list:
+            for file in files:
+                full_file = get_test_files().get(file)
+                test_py_files = get_test_py_files(full_file)
+                for test_py_file in test_py_files:
+                    print(test_py_file)
+                    tests = get_tests_in_file(test_py_file)
+                    for test in tests:
+                        print(f'{file}: {test}')
+            return
+
+    if args.show:
+        print('\n'.join(sorted(get_test_files().values())))
+        return
 
     if len(files) > 0:
         results = {}
@@ -79,8 +111,15 @@ def main():
             else:
                 command = f'./repo.sh test -f {full_file}'
 
-            command += f'|grep -v startup|grep -v shutdown|{hle}'
             print(command)
+            if not args.loud:
+                command += r'|grep -v startup' \
+                           r'|grep -v shutdown' \
+                           r'|grep -v unloadPlugin' \
+                           r'|grep -v Warning' \
+                           r'|grep -v "^>>>"' \
+                           r'|skip-repeated-errors'
+            command += fr'|{hle}'
             result = os.system(command)
             results[file] = result
 
