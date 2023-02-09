@@ -4,8 +4,15 @@ import glob
 import os
 import argcomplete
 
-TEST_PATH = "./_build/linux-x86_64/release/tests-*.sh"
+TEST_DIR_PATH = "./_build/linux-x86_64/release"
+TEST_PATH = os.path.join(TEST_DIR_PATH, "tests-*.sh")
 
+hle=r'sed "s,\berror\b,$(tput setaf 1)&$(tput sgr0),gi;' \
+    r' s,\bwarning\b,$(tput setaf 3)&$(tput sgr0),gi;' \
+    r' s,\bbuilding\b,$(tput setaf 2)&$(tput sgr0),gi;' \
+    r' s,\bFAIL\b,$(tput setaf 1)&$(tput sgr0),gi;' \
+    r' s,\bok\b,$(tput setaf 2)&$(tput sgr0),gi;' \
+    r' s,Matched fail patterns in stdout.*,$(tput setaf 1)&$(tput sgr0),gi" '
 
 def get_args():
     parser = argparse.ArgumentParser(description='interface with jira')
@@ -64,13 +71,22 @@ def main():
         results = {}
         for file in files:
             full_file = get_test_files().get(file)
-            command = f'./repo.sh test -f {full_file}'
+
+            if args.tests:
+                test = args.tests[0]
+                full_file = os.path.join(TEST_DIR_PATH, full_file)
+                command = f'{full_file} -f {test}'
+            else:
+                command = f'./repo.sh test -f {full_file}'
+
+            command += f'|grep -v startup|grep -v shutdown|{hle}'
             print(command)
             result = os.system(command)
             results[file] = result
 
         for file, result in results.items():
             print(f"Returned Value for {file}: {result}")
+
 
 if __name__ == '__main__':
     main()
