@@ -74,6 +74,9 @@ def make_links(site_packages, paths):
                 return True
         return False
 
+    paths = [os.path.realpath(path) for path in paths]
+    print("\n".join(paths))
+
     for src in paths:
         if os.path.exists(src) and os.path.isdir(src):
             inits = glob.glob(f'{src}/**/__init__.py', recursive=True)
@@ -99,14 +102,34 @@ def make_links(site_packages, paths):
                 made_links.append(src_dir)
 
                 os.makedirs(root, exist_ok=True)
-                if 'numpy' in src_dir:
-                    print(src_dir, dst_dir, sub_dir)
 
                 os.symlink(src_dir, dst_dir)
 
 
+def get_real_omni_paths(paths):
+    def get_real(path):
+        if os.path.exists(path):
+            omni_path = os.path.join(path, "omni")
+            if os.path.exists(omni_path) and os.path.islink(omni_path):
+                link = os.readlink(omni_path)
+
+                print(path)
+                print(omni_path)
+                print(link)
+                if link.endswith('/omni'):
+                    link = link[:-5]
+                print(link)
+
+                return link
+        return path
+    return [get_real(path) for path in paths]
+
+
 def main():
     paths = find_paths()
+
+    # paths = get_real_omni_paths(paths)
+
     if len(paths) == 0:
         print('No paths found to add.')
         return

@@ -110,8 +110,8 @@ def main():
         '/work/dev/*/*/_repo/',
     ]
     repo_dir = '/home/jmancewicz/packman-repo/chk'
-    purge(repo_dir, build_dirs, True)
-    # purge(repo_dir, build_dirs, args.dry_run)
+    # purge(repo_dir, build_dirs, True)
+    purge(repo_dir, build_dirs, args.dry_run)
 
 
 main()

@@ -175,7 +175,7 @@ foreach my $file (@files) {
     # Check filetype
     #
     chomp( my $filetype = `/usr/bin/file $file`);
-    if ($filetype !~ m|\btext\b| && $filetype !~ m|\bJSON\b| && $filetype !~ m|\bvCalendar calendar file\b|) {
+    if ($filetype !~ m|\btext\b| && $filetype !~ m|\bJSON\b| && $filetype !~ m|\bvCalendar calendar file\b| && $filetype !~ m|\bUSD ASCII, version 1.0\b|) {
 	print "$filetype\n";
 	print "Non-text filetype, skipping...\n";
 	next
