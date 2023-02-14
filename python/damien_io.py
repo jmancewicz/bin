@@ -15,14 +15,15 @@ PIPE = subprocess.PIPE
 
 REMOTE = 'bytor' if hostname == 'damien' else 'damien'
 REMOTE_HOST = f'{REMOTE}:'
-TO_REMOTE = f'to{REMOTE}'
-FROM_REMOTE = f'from{REMOTE}'
+TO_REMOTE = 'put'
+FROM_REMOTE = 'get'
 SEND_TO_REMOTE = None
 
 
 def rsync(path: str, diff: bool, dry_run: bool):
-    if not path.startswith('/'):
-        path = os.path.realpath(path)
+    # if not path.startswith('/'):
+    #     # path = os.path.realpath(path)
+    #     path = os.path.join(os.getcwd(), path)
 
     if os.path.exists(path) and os.path.isdir(path) and not path.endswith('/'):
         path = f'{path}/'
@@ -106,6 +107,15 @@ def get_linked_dirs():
     return files
 
 
+def expand_paths(paths):
+    for path in paths:
+        if not path.startswith('/'):
+            path = os.path.join(os.getcwd(), path)
+        yield path
+        if os.path.exists(path) and os.path.islink(path):
+            yield os.path.realpath(path)
+
+
 def main():
     global SEND_TO_REMOTE
     exec_name = os.path.basename(sys.argv[0])
@@ -128,6 +138,9 @@ def main():
     args = parser.parse_args()
 
     paths = args.paths
+    print(paths)
+    paths = list(expand_paths(paths))
+    print(paths)
     if args.links:
         paths += get_linked_dirs()
 

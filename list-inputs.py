@@ -7,10 +7,12 @@ def list_inputs(ogn_file_path):
     with open(ogn_file_path) as fp:
         data = json.load(fp)
         for node, value in data.items():
-            inputs = value.get("inputs")
-            if inputs:
-                for key in inputs.keys():
-                    print(node, key)
+            for section in ['inputs', 'outputs']:
+                items = value.get(section)
+                if items:
+                    for item in items.keys():
+                        # print(node, f"{section}.{item}")
+                        print(f"{section}.{item}")
 
 
 if __name__ == '__main__':
