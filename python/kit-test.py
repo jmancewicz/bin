@@ -80,13 +80,14 @@ def main():
     if args.file:
         files += args.file
 
+    test_files = get_test_files()
     if args.all:
-        files += sorted(get_test_files().keys())
+        files += sorted(test_files.keys())
 
-    if len(files) > 0:
-        if args.list:
+    if args.list:
+        if len(files) > 0:
             for file in files:
-                full_file = get_test_files().get(file)
+                full_file = test_files.get(file)
                 test_py_files = get_test_py_files(full_file)
                 for test_py_file in test_py_files:
                     print(test_py_file)
@@ -94,15 +95,18 @@ def main():
                     for test in tests:
                         print(f'{file}: {test}')
             return
+        else:
+            print('\n'.join(sorted(test_files.keys())))
+            return
 
     if args.show:
-        print('\n'.join(sorted(get_test_files().values())))
+        print('\n'.join(sorted(test_files.values())))
         return
 
     if len(files) > 0:
         results = {}
         for file in files:
-            full_file = get_test_files().get(file)
+            full_file = test_files.get(file)
 
             if args.tests:
                 test = args.tests[0]
