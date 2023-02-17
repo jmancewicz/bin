@@ -31,8 +31,6 @@ def main(exts=()):
     files = get_changed_files(reference_branch)
     files = list(filter(lambda line: '/gen/' not in line, files))
 
-    # print('    ' + '\n    '.join(files))
-
     list_ogn_changes(reference_branch)
 
     exts += get_extensions_from_files(files)
@@ -49,7 +47,7 @@ def main(exts=()):
 
         print(text2art(ext))
 
-        ext_files = list(filter(lambda x: x.startswith(f'source/extensions/{ext}/'), files))
+        ext_files = list(filter(lambda x: f'source/extensions/{ext}/' in x, files))
         print('    ' + '\n    '.join(ext_files))
 
         error += check_commit_has_jira_issue()
