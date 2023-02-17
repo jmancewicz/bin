@@ -66,6 +66,12 @@ def show(file0, file1):
         return
     diff_image = diff_image / max_diff * 255
 
+    nonzero = np.count_nonzero(diff_image)
+    print(f"number of non-zero pixels: {nonzero}")
+    if nonzero < 45:
+        print("no significant difference")
+        return
+
     print(f"max diff: {max_diff}")
 
     cv2.imshow("image diff", image0)
