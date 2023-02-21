@@ -19,7 +19,49 @@ from art import text2art
 PIPE = subprocess.PIPE
 
 
+def get_git_root():
+    return subprocess.check_output(['git', 'rev-parse', '--show-toplevel']).decode().strip()
+
+
+GIT_ROOT = get_git_root()
+
+
+def get_full_path(path):
+    return os.path.join(GIT_ROOT, path)
+
+
+def get_full_paths(paths):
+    return [get_full_path(path) for path in paths]
+
+
+def check_file_ends_with_single_newline(filename):
+    with open(filename, 'rb') as f:
+        lines = f.readlines()
+        if len(lines) == 0:
+            return 0
+
+        line = lines[-1].decode()
+        if line == "\n":
+            print(f'{filename} ends with multiple newlines.')
+            return 1
+
+        if line[-1] != "\n":
+            print(f'{filename} does not end with a newline. {line} <{line[-1]}>')
+            return 1
+        return 0
+
+
+def check_files_end_with_single_newline(files):
+    count = 0
+    for file in files:
+        if not file.endswith('.png'):
+            count += check_file_ends_with_single_newline(file)
+    return count
+
+
 def main(exts=()):
+    error, warning = 0, 0
+
     branches = get_likely_reference_branch()
     reference_branch = branches[-1]['sha']
     comment = branches[-1]['comment']
@@ -29,6 +71,10 @@ def main(exts=()):
     print(f'Comparing to branch {colored(reference_branch, "green")} {comment} {user}.')
 
     files = get_changed_files(reference_branch)
+    files = get_full_paths(files)
+
+    error += check_files_end_with_single_newline(files)
+
     files = list(filter(lambda line: '/gen/' not in line, files))
 
     list_ogn_changes(reference_branch)
@@ -37,8 +83,6 @@ def main(exts=()):
     exts = [e for e in exts if 'fabric' not in e]
     exts = list(sorted(set(exts)))
     print('    Extensions: ' + ', '.join(exts))
-    error = 0
-    warning = 0
     for ext in exts:
         print('')
         if not os.path.exists(f'source/extensions/{ext}'):
@@ -400,7 +444,6 @@ def bump_version(file_name, version, which):
         index = 1
     else:
         index = 2
-
 
     new_version = [int(x) for x in version.split('.')]
     new_version[index] += 1

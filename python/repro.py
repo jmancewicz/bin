@@ -2,10 +2,12 @@
 import argparse
 import re
 from git import Repo
+import subprocess
 
 
 def main(args):
-    repo = Repo('.')
+    git_root = subprocess.check_output(['git', 'root']).decode('utf-8').strip()
+    repo = Repo(git_root)
     remote = repo.remote().url
     if args.sha is None:
         sha = repo.rev_parse('HEAD').hexsha[:7]
