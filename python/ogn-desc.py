@@ -14,7 +14,8 @@ def descs_in_file(file):
                 for name, desc in value[io].items():
                     if 'description' in desc:
                         description = desc['description']
-                        yield node_name, io, name, description
+                        attr_type = desc['type']
+                        yield node_name, io, name, description, attr_type
 
 
 def nodes_in_file(file):
@@ -29,15 +30,16 @@ def descs_in_node(node_data):
         for name, desc in node_data[io].items():
             if 'description' in desc:
                 description = desc['description']
-                yield f"{io}:{name}", description
+                attr_type = desc['type']
+                yield f"{io}:{name}", description, attr_type
 
 
-def main(args):
+def verify(args):
     descriptions = {}
 
     for file in args.files:
         print(file)
-        for node_name, io, name, description in descs_in_file(file):
+        for node_name, io, name, description, attr_type in descs_in_file(file):
             if description[0] != description[0].upper():
                 print(f'    {node_name}:{io}:{name} {description}')
                 print('       ', colored(description, color='yellow'))
@@ -59,6 +61,42 @@ def main(args):
                 descriptions[name] = description
 
 
+def print_list(args):
+    for file in args.files:
+        print(file)
+        for node_name, node_data in nodes_in_file(file):
+            print(f'    {node_name}')
+            for name, description, attr_type in descs_in_node(node_data):
+                print(f'        {name} {description}')
+
+
+def print_attributes(args):
+    for file in args.files:
+        print(file)
+        for node_name, node_data in nodes_in_file(file):
+            print(f'    {node_name}')
+            for name, description, attr_type in descs_in_node(node_data):
+                print(f'{name}')
+
+
+def print_initialize(args):
+    for file in args.files:
+        print(file)
+        print('    static void initialize(const GraphContextObj& context, const NodeObj& nodeObj)')
+        print('    {')
+        print('        pxr::UsdPrim prim = getUsdPrimFromNode(context, nodeObj);')
+        print('        if (!prim.IsValid())')
+        print('            return;')
+        print('        TfTokenVector order;')
+        for node_name, node_data in nodes_in_file(file):
+            for name, description, attr_type in descs_in_node(node_data):
+                if attr_type != "execution":
+                    print(f'        order.emplace_back("{name}");')
+        print()
+        print('        prim.SetPropertyOrder(order);')
+        print('    }')
+
+
 def print_table(args):
     big_table = PrettyTable(['Attribute', 'Description'], )
     big_table.align['Attribute'] = 'r'
@@ -73,7 +111,7 @@ def print_table(args):
         table = PrettyTable(['Attribute', 'Description'], )
         table.align['Attribute'] = 'r'
         table.align['Description'] = 'l'
-        for node_name, io, name, description in descs_in_file(file):
+        for node_name, io, name, description, attr_type in descs_in_file(file):
             full_name = f'{io}:{name}'
             table.add_row([full_name, description])
 
@@ -95,15 +133,25 @@ def print_table(args):
 def get_args():
     parser = argparse.ArgumentParser(description='Process and compare ogn node descriptions')
     parser.add_argument('files', nargs="*", help='ogn files')
-    parser.add_argument('-v', '--verbose', action='store_true', help='Verbose output')
+    parser.add_argument('-v', '--verify', action='store_true', help='Verify descriptions')
     parser.add_argument('-t', '--table', action='store_true', help='Print table')
+    parser.add_argument('-l', '--list', action='store_true', help='list descriptions')
+    parser.add_argument('-a', '--attributes', action='store_true', help='list attributes')
+    parser.add_argument('-i', '--initialize', action='store_true', help='print initialize code')
+    parser.add_argument('-T', '--test', action='store_true', help='run everything')
     return parser.parse_args()
 
 
 if __name__ == '__main__':
     args = get_args()
 
-    if args.table:
+    if args.table or args.test:
         print_table(args)
-    else:
-        main(args)
+    if args.list or args.test:
+        print_list(args)
+    if args.attributes or args.test:
+        print_attributes(args)
+    if args.initialize or args.test:
+        print_initialize(args)
+    if args.verify or args.test:
+        verify(args)

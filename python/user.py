@@ -30,8 +30,12 @@ def main(args):
     if args.show:
         for dep in user_deps:
             print(f"=== {dep} ===")
-            os.system(f'cat {dep}')
-
+            tree = et.parse(dep)
+            root = tree.getroot()
+            et.indent(root)
+            text = et.tostring(root, encoding='unicode')
+            print(text)
+            
     if args.delete:
         for dep in user_deps:
             print(f'deleting {dep}')
@@ -83,8 +87,8 @@ def get_parser_args():
     parser = argparse.ArgumentParser(description='interface with deps files')
     parser.add_argument('-l', '--list', action='store_true', help='list all deps')
     parser.add_argument('-s', '--show', action='store_true', help='show all deps')
-    parser.add_argument('-d', '--delete', action='store_true', help='delete kit-sdk user deps')
-    parser.add_argument('-a', '--add', type=str, nargs=1, choices=kits,
+    parser.add_argument('--delete', action='store_true', help='delete kit-sdk user deps')
+    parser.add_argument('--add', type=str, nargs=1, choices=kits,
                         help='add kit-sdk user deps')
 
     argcomplete.autocomplete(parser)
