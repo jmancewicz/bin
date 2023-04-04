@@ -2,6 +2,7 @@
 from prettytable import PrettyTable
 from termcolor import colored
 
+import docx
 import argparse
 import json
 
@@ -98,8 +99,9 @@ def print_initialize(args):
 
 
 def print_table(args):
-    big_table = PrettyTable(['Attribute', 'Description'], )
-    big_table.align['Attribute'] = 'r'
+    big_table = PrettyTable(['Attribute', 'Type', 'Description'], )
+    big_table.align['Attribute'] = 'l'
+    big_table.align['Type'] = 'l'
     big_table.align['Description'] = 'l'
 
     from prettytable import MARKDOWN
@@ -108,16 +110,18 @@ def print_table(args):
     big_descs = {}
 
     for file in args.files:
-        table = PrettyTable(['Attribute', 'Description'], )
-        table.align['Attribute'] = 'r'
+        table = PrettyTable(['Attribute', 'Type', 'Description'], )
+        table.set_style(MARKDOWN)
+        table.align['Attribute'] = 'l'
+        table.align['Type'] = 'l'
         table.align['Description'] = 'l'
         for node_name, io, name, description, attr_type in descs_in_file(file):
             full_name = f'{io}:{name}'
-            table.add_row([full_name, description])
+            table.add_row([full_name, attr_type, description])
 
             if full_name in big_descs.keys() and description in big_descs[full_name]:
                 continue
-            big_table.add_row([full_name, description])
+            big_table.add_row([full_name, attr_type, description])
             if full_name not in big_descs.keys():
                 big_descs[full_name] = []
             big_descs[full_name].append(description)
@@ -128,6 +132,29 @@ def print_table(args):
     print("All nodes")
     print(big_table)
     print()
+
+    # Create an instance of a word document
+    doc = docx.Document()
+    doc.add_heading('Nodes', 0)
+    # Creating a table object
+    table = doc.add_table(rows=1, cols=2)
+    row = table.rows[0].cells
+    row[0].text = 'Attribute'
+    row[1].text = 'Description'
+
+    # Adding data from the list to the table
+    for big_row in big_table.rows:
+        id = big_row[0]
+        name = big_row[1]
+        print(id, name)
+        # Adding a row and then adding data in it.
+        row = table.add_row().cells
+        # Converting id to string as table can only take string input
+        row[0].text = str(id)
+        row[1].text = name
+
+    # Now save the document to a location
+    doc.save('gfg.docx')
 
 
 def get_args():

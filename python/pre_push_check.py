@@ -341,7 +341,13 @@ def parse_version(version):
 
 def get_version_from_extension_file(branch, file_name):
     text = get_file_name_text(branch, file_name)
-    text = toml.loads(text)
+    try:
+        text = toml.loads(text)
+
+    except toml.TomlDecodeError as e:
+        print(f"Error reading {file_name}")
+        raise e
+
     if 'package' not in text.keys():
         return None
     version = text['package']['version']

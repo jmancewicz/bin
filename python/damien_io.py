@@ -132,7 +132,9 @@ def main():
 
     parser.add_argument('-n', '--dry-run', action='store_true', help='dry-run')
     parser.add_argument('-d', '--diff', action='store_true', help='diff')
-    parser.add_argument('-l', '--links', action='store_true', help='rsync sym links sources')
+    parser.add_argument('-l', '--links', action='store_true', help='also rsync sym links sources')
+    parser.add_argument('-L', '--only-links', action='store_true', help='only rsync sym links '
+                                                                        'sources')
 
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
@@ -141,8 +143,12 @@ def main():
     print(paths)
     paths = list(expand_paths(paths))
     print(paths)
+
     if args.links:
         paths += get_linked_dirs()
+
+    if args.only_links:
+        paths = get_linked_dirs()
 
     for path in paths:
         rsync(path, args.diff, args.dry_run)
