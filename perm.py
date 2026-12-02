@@ -74,10 +74,6 @@ def find_matches(letters, singles, words):
 
     letter_set = set(letters)
     singles_set = set(singles)
-    print("letters:", letters)
-    print("singles:", singles)
-    print("letter_set:", letter_set)
-    print("singles_set:", singles_set)
 
     words = filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards)
 
