@@ -11,14 +11,6 @@ def read_words(filename):
         return f.read().split()
 
 
-def build_word_map(words):
-    word_map = defaultdict(list)
-    for word in words:
-        sorted_word = "".join(sorted(word))
-        word_map[sorted_word].append(word)
-    return word_map
-
-
 def get_max_length(letters, singles):
     max_length = len(letters)
     if singles:
@@ -33,14 +25,16 @@ def filter_words_by_length(words, max_length):
             filtered_words.append(word)
     return filtered_words
 
-def get_candidates(word_map, letter_set, singles):
+
+def filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards):
     candidates = []
-    for word in word_map.keys():
+    for word in words:
         word_set = set(word)
-        diff = word_set - letter_set
-        if diff:
-            continue
-        candidates.append(word)
+        diff_set = word_set - letter_set
+        diff_set = diff_set - singles_set
+
+        if len(diff_set) <= num_wildcards:
+            candidates.append(word)
     return candidates
 
 
@@ -54,18 +48,25 @@ def get_arguments():
 def main():
     args = get_arguments()
     letters = args.letters[0]
-    singles = args.singles[0] if args.singles else ""
+    singles = args.singles if args.singles else ""
 
-    letter_set = set(letters)
+    num_wildcards = letters.count(".")
     max_length = get_max_length(letters, singles)
 
     words = read_words(WORD_FILE)
     words = filter_words_by_length(words, max_length)
-    word_map = build_word_map(words)
 
-    candidates = get_candidates(word_map, letter_set, singles)
-    for word in candidates:
-        print(f"{len(word)}" + ' ' + word, word_map[word])
+    letter_set = set(letters)
+    singles_set = set(singles)
+    print("letters:", letters)
+    print("singles:", singles)
+    print("letter_set:", letter_set)
+    print("singles_set:", singles_set)
+
+    words = filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards)
+
+    for word in words:
+        print(f"{len(word)}" + ' ' + word)
 
 
 if __name__ == "__main__":
