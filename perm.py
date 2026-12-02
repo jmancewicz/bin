@@ -43,6 +43,13 @@ def filter_words_by_length(words, max_length):
     return filtered_words
 
 
+def filter_words_by_exact_length(words, length):
+    if length > 0:
+        filtered_words = [word for word in words if len(word) == length]
+        return filtered_words
+    return words
+
+
 def filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards):
     candidates = []
     for word in words:
@@ -126,6 +133,7 @@ def get_arguments():
     parser.add_argument("singles", nargs="?", default=[], help="single letters")
     parser.add_argument("--test", "-t", action="store_true", help="test")
     parser.add_argument("--grep", "-g", type=str, help="grep")
+    parser.add_argument("--length", "-l", type=int, default=-1, help="length")
     return parser.parse_args()
 
 
@@ -143,11 +151,12 @@ def highlight_word(word, grep):
     return word
 
 
-def find_matches(letters, singles, words, grep):
+def find_matches(letters, singles, words, grep, length):
     num_wildcards = letters.count(".")
     max_length = get_max_length(letters, singles)
 
     words = filter_words_by_length(words, max_length)
+    words = filter_words_by_exact_length(words, length)
 
     letter_set = set(letters)
     singles_set = set(singles)
@@ -168,14 +177,16 @@ def main():
         singles = 'd'
         words = ['cat', 'cats', 'cad', 'caddy']
         grep = "ts"
-        find_matches(letters, singles, words, grep)
+        length = -1
+        find_matches(letters, singles, words, grep, length)
         return
 
     letters = args.letters[0]
     singles = args.singles if args.singles else ""
     grep = args.grep if args.grep else ""
+    length = args.length
     words = read_words(WORD_FILE)
-    find_matches(letters, singles, words, grep)
+    find_matches(letters, singles, words, grep, length)
 
 
 if __name__ == "__main__":
