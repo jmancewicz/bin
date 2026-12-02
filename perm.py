@@ -1,9 +1,20 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 
 import argparse
+import re
 from collections import defaultdict
+from dataclasses import dataclass
 
 WORD_FILE = "/Users/joe/enable1.txt"
+
+
+@dataclass
+class Word(object):
+    word: str
+    score: int
+
+    def __str__(self):
+        return f'{self.score} {len(self.word)} {self.word}'
 
 
 def read_words(filename):
@@ -38,23 +49,68 @@ def filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards):
     return candidates
 
 
+def score_letter(letter):
+    # • 0    points: Blank(3    tiles)
+    # • 1    point: A(9), E(12), I(8), N(5), O(8), R(6), S(5), T(6)
+    # • 2    points: D(4), L(4), U(3)
+    # • 3    points: C(2), H(3), M(2), P(2)
+    # • 4    points: B(2), F(2), G(3), Y(2)
+    # • 5    points: W(2)
+    # • 6    points: K(1), V(2)
+    # • 8    points: X(1)
+    # • 10   points: J(1), Q(1), Z(1)
+    points = {
+        'a': 1,
+        'b': 4,
+        'c': 3,
+        'd': 2,
+        'e': 1,
+        'f': 4,
+        'g': 4,
+        'h': 3,
+        'i': 1,
+        'j': 10,
+        'k': 6,
+        'l': 2,
+        'm': 4,
+        'n': 1,
+        'o': 1,
+        'p': 4,
+        'q': 10,
+        'r': 1,
+        's': 1,
+        't': 1,
+        'u': 2,
+        'v': 6,
+        'w': 5,
+        'x': 8,
+        'y': 4,
+        'z': 10
+    }
+    return points[letter]
+
+
 def tight_filter_by_letters(words, letters, singles, num_wildcards):
     candidates = []
 
     for word in words:
+        score = 0
         test_word = f"{word}"
         for letter in letters:
             if letter in word:
                 test_word = test_word.replace(letter, "", 1)
+                score += score_letter(letter)
 
         test_length = len(test_word)
 
         single_in_test = any([letter in test_word for letter in singles])
         if single_in_test:
             test_length -= 1
+            single_score = max(score_letter(letter) for letter in singles if letter in test_word)
+            score += single_score
 
         if test_length <= num_wildcards:
-            candidates.append(word)
+            candidates.append(Word(word, score))
     return candidates
 
 
@@ -63,10 +119,20 @@ def get_arguments():
     parser.add_argument("letters", type=str, nargs=1, help="list of letters")
     parser.add_argument("singles", nargs="?", default=[], help="single letters")
     parser.add_argument("--test", "-t", action="store_true", help="test")
+    parser.add_argument("--grep", "-g", type=str, help="grep")
     return parser.parse_args()
 
 
-def find_matches(letters, singles, words):
+def grep_words(words, grep):
+    reg = re.compile(grep)
+    filtered_words = []
+    for word in words:
+        if reg.search(word):
+            filtered_words.append(word)
+    return filtered_words
+
+
+def find_matches(letters, singles, words, grep):
     num_wildcards = letters.count(".")
     max_length = get_max_length(letters, singles)
 
@@ -76,11 +142,12 @@ def find_matches(letters, singles, words):
     singles_set = set(singles)
 
     words = filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards)
-
+    words = grep_words(words, grep)
     words = tight_filter_by_letters(words, letters, singles, num_wildcards)
 
+    words = sorted(words, key=lambda w: w.score)
     for word in words:
-        print(f"{len(word)}" + ' ' + word)
+        print(word)
 
 
 def main():
@@ -89,13 +156,15 @@ def main():
         letters = 'cat.'
         singles = 'd'
         words = ['cat', 'cats', 'cad', 'caddy']
-        find_matches(letters, singles, words)
+        grep = "ts"
+        find_matches(letters, singles, words, grep)
         return
 
     letters = args.letters[0]
     singles = args.singles if args.singles else ""
+    grep = args.grep if args.grep else ""
     words = read_words(WORD_FILE)
-    find_matches(letters, singles, words)
+    find_matches(letters, singles, words, grep)
 
 
 if __name__ == "__main__":
