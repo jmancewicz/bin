@@ -2,10 +2,16 @@
 
 import argparse
 import re
-from collections import defaultdict
 from dataclasses import dataclass
 
 WORD_FILE = "/Users/joe/enable1.txt"
+
+RED = "\033[31m"
+GREEN = "\033[32m"
+YELLOW = "\033[33m"
+BLUE = "\033[34m"
+BOLD = "\033[1m"
+RESET = "\033[0m"
 
 
 @dataclass
@@ -132,6 +138,11 @@ def grep_words(words, grep):
     return filtered_words
 
 
+def highlight_word(word, grep):
+    word = re.sub(fr"({grep})", fr'{RED}\1{RESET}', word)
+    return word
+
+
 def find_matches(letters, singles, words, grep):
     num_wildcards = letters.count(".")
     max_length = get_max_length(letters, singles)
@@ -147,7 +158,7 @@ def find_matches(letters, singles, words, grep):
 
     words = sorted(words, key=lambda w: w.score)
     for word in words:
-        print(word)
+        print(word.score, len(word.word), highlight_word(word.word, grep))
 
 
 def main():
