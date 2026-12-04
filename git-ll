@@ -1,1 +1,0 @@
-git status | fgrep modified: | awk '{print $3}' | xargs /bin/ls -sCFlrt --color=always -p "$@"

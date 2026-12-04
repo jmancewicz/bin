@@ -1,1 +1,0 @@
-python/kit-test.py

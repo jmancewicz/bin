@@ -1,0 +1,20 @@
+#!/usr/bin/perl
+
+$duin = `du -s -m`;
+@duin = split(/\t/,$duin);
+$duin = $duin[0];
+
+printf "Current disk usage %.2f\ M\n",$duin;
+
+#system('find . -regex ".*/\(core[^/]*\|tmp\|crash[^/]*.vdu\|.*~\|[^/]*\.[0-9][0-9][0-9]+\.vdu\|.*~\|,[^/]*\|[^/]*.aud\)" -type f -user $USER -exec ls -l {} \; -exec rm -f {} \;' );
+#system('find . -regex ".*~\|.*~" -type f -user $USER -exec ls -l {} \; -exec rm -f {} \;' );
+system('find . \( -name "*~" -or -name "*.dmp" -or -name "crash_20*.txt" \) -type f -user $USER -exec ls -l {} \; -exec rm -f {} \;' );
+
+$duout = `du -s -m`;
+@duout = split(/\t/,$duout);
+$duout = $duout[0];
+$dif = $duin - $duout;
+
+printf "Reduced from %.2f\ M to %.2f\ M (save %.2f\ M)\n",$duin,$duout,$dif;
+
+exit(0);

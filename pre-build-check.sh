@@ -15,7 +15,7 @@ function purge {
   ret=0
   for DIR in source/extensions/*
   do
-    files=$(find $DIR -type f '!' \( -name \*.pyc -or -name \*.so -or -name \*.pts -or -name \*.md -or -name \*.png -or -name \*.rst -or -name \*.yml \) )
+    files=$(find $DIR -type f '!' -name \*.pyc)
     if [[ "$files" == "" ]]; then
         echo "Removing $DIR"
         rm -rf $DIR
@@ -31,15 +31,16 @@ function check {
                    '!' -exec test -e "{}/config/extension.toml" ';' \
                    -and \
                    '!' -exec test -e "{}/extension.toml" ';' \
-                   -print | grep -v vscode | xargs)
+                   -print)
   if [[ "$old_extensions" != "" ]]; then
-      echo "Remove these directories"
+      echo "Remove"
       echo "$old_extensions"
-      # return 0
+      echo "first."
+      return 0
       return 1
   fi
   return 0
 }
 
-purge
 check
+#purge

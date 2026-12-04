@@ -1,1 +1,0 @@
-git status | fgrep modified: | awk '{print $3}' | grep "$0" | xargs emacs

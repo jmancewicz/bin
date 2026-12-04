@@ -1,1 +1,0 @@
-git status | grep -P '.[ch]$' | fgrep -v : | awk '{print $2}' | grep '\.[ch]$'

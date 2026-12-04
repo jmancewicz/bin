@@ -1,0 +1,37 @@
+#!/usr/bin/perl -w
+
+use strict;
+
+my $match = shift(@ARGV);
+
+# foreach my $file (@ARGV)
+# {
+#     my (@rfiles) = `find $file -follow -type f -name "*.[ao]" -or -type l -name "*.[ao]" -type f -name "*.so" -or -type l -name "*.so"`;
+#     chomp @rfiles;
+#
+#     foreach my $rfile (@rfiles)
+#     {
+#         # print $rfile;
+#     	next if (!-B $rfile);
+#
+#     	my (@a) = `nm -C $rfile | grep "$match"`;
+#
+#     	foreach my $a (@a)
+#     	{
+#     	    print "$rfile: $a";
+#     	}
+#     }
+# }
+
+foreach my $rfile (@ARGV)
+{
+    # print $rfile;
+	next if (!-B $rfile);
+
+	my (@a) = `nm -C $rfile | grep "$match"`;
+
+	foreach my $a (@a)
+	{
+	    print "$rfile: $a";
+	}
+}

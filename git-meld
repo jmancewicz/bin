@@ -1,1 +1,0 @@
-for i in `git status | grep modif | rt ".*:" ''`; do meld $i; done

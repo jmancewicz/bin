@@ -133,6 +133,7 @@ def get_arguments():
     parser.add_argument("singles", nargs="?", default=[], help="single letters")
     parser.add_argument("--test", "-t", action="store_true", help="test")
     parser.add_argument("--grep", "-g", type=str, help="grep")
+    parser.add_argument("--existing", "-e", type=str, help="existing letters")
     parser.add_argument("--length", "-l", type=int, default=-1, help="length")
     return parser.parse_args()
 
@@ -146,12 +147,20 @@ def grep_words(words, grep):
     return filtered_words
 
 
-def highlight_word(word, grep):
-    word = re.sub(fr"({grep})", fr'{RED}\1{RESET}', word)
+def highlight_word(word, grep, existing, singles):
+    if existing:
+        word = re.sub(fr"({existing})", fr'{GREEN}\1{RESET}', word)
+    elif grep:
+        word = re.sub(fr"({grep})", fr'{RED}\1{RESET}', word)
+    elif singles:
+        for letter in singles:
+            word = re.sub(fr"({letter})", fr'{BLUE}\1{RESET}', word)
     return word
 
 
-def find_matches(letters, singles, words, grep, length):
+def find_matches(letters, singles, words, grep, existing, length):
+    letters = f"{letters}{existing}"
+
     num_wildcards = letters.count(".")
     max_length = get_max_length(letters, singles)
 
@@ -163,11 +172,12 @@ def find_matches(letters, singles, words, grep, length):
 
     words = filter_words_by_letter_set(words, letter_set, singles_set, num_wildcards)
     words = grep_words(words, grep)
+    words = grep_words(words, existing)
     words = tight_filter_by_letters(words, letters, singles, num_wildcards)
 
     words = sorted(words, key=lambda w: w.score)
     for word in words:
-        print(word.score, len(word.word), highlight_word(word.word, grep))
+        print(word.score, len(word.word), highlight_word(word.word, grep, existing, singles))
 
 
 def main():
@@ -175,18 +185,20 @@ def main():
     if args.test:
         letters = 'cat.'
         singles = 'd'
-        words = ['cat', 'cats', 'cad', 'caddy']
-        grep = "ts"
+        words = ['cat', 'cats', 'cad', 'caddy', 'catfood']
+        existing = 'food'
+        grep = ""
         length = -1
-        find_matches(letters, singles, words, grep, length)
+        find_matches(letters, singles, words, grep, existing, length)
         return
 
     letters = args.letters[0]
     singles = args.singles if args.singles else ""
     grep = args.grep if args.grep else ""
+    existing = args.existing if args.existing else ""
     length = args.length
     words = read_words(WORD_FILE)
-    find_matches(letters, singles, words, grep, length)
+    find_matches(letters, singles, words, grep, existing, length)
 
 
 if __name__ == "__main__":

@@ -1,2 +1,0 @@
-git diff --name-only origin/main \*.py | xargs \
-  ~/bin/check_for_typing.py

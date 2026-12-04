@@ -1,0 +1,3 @@
+#git grep -lw "$1" | xargs textreplace -e "\b$1\b" "$2"
+git grep -l "$1" | xargs textreplace -e "$1" "$2"
+

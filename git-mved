@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+
+import argparse
+import argcomplete
+import os
+import git
+import re
+
+
+def main(old, new, file_pattern, dry_run=False):
+    files = git.cmd.Git().execute(['git', 'ls-files'] + file_pattern)
+    files = files.splitlines()
+    # files = ['source/extensions/omni.anim.clip_player/python/omni/anim/clip_player/__init__.py']
+    # files = ['source/extensions/omni.anim.clip_player/bindings/BindingsPython.cpp']
+    files = filter(lambda x: old in x, files)
+
+    changed_dirs = set()
+    for file in files:
+        old_path = ''
+        for part in file.split(os.path.sep):
+            old_path = os.path.join(old_path, part)
+            if old_path in changed_dirs:
+                continue
+            if old in part:
+                changed_dirs.add(old_path)
+
+                new_path = old_path.replace(old, new)
+                # This directory is already changed, we need to account for that
+                old_path = os.path.split(old_path)
+                old_path = os.path.join(old_path[0].replace(old, new), old_path[1])
+                cmd = ['git', 'mv', old_path, new_path]
+                if not dry_run:
+                    print(' '.join(cmd))
+                    git.cmd.Git().execute(cmd)
+                else:
+                    print(' '.join(cmd))
+
+
+def get_parser_args():
+    parser = argparse.ArgumentParser(description='Apply a patch file to a git repo')
+    parser.add_argument('old', type=str, nargs=1, help='old text')
+    parser.add_argument('new', type=str, nargs=1, help='new text')
+    parser.add_argument('file_pattern', metavar='file-pattern', type=str, nargs='*',
+                        help='file pattern')
+    parser.add_argument('-n', '--dry-run', action='store_true', help='dry-run')
+
+    argcomplete.autocomplete(parser)
+    args = parser.parse_args()
+    return args
+
+
+if __name__ == '__main__':
+    args = get_parser_args()
+    main(args.old[0], args.new[0], args.file_pattern, dry_run=args.dry_run)

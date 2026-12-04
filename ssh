@@ -1,0 +1,27 @@
+#!/bin/sh
+
+HOSTNAME=`echo $1 | sed s/.*@// | sed s/\\\..*//`
+
+set_bg () {
+#  osascript -e "tell application \"Terminal\" to set background color of window id $WINDOW_ID to $1"
+# osascript -e "tell application \"Terminal\" to set current settings of window 1 to settings set \"$1\""
+    osascript -e "tell application \"Terminal\" to set current settings of window id $WINDOW_ID to settings set \"$1\""
+}
+
+on_exit () {
+  set_bg "Pro"
+}
+trap on_exit EXIT
+
+case $HOSTNAME in
+  mario) set_bg "Mario" ;;
+  luigi) set_bg "Luigi" ;;
+  wario) set_bg "Wario" ;;
+  sqrl) set_bg "Sqrl" ;;
+  dl4all) set_bg "New" ;;
+  gcf-kepler-004) set_bg "Gcf" ;;
+  *) set_bg "Ssh" ;;
+
+esac
+
+/usr/bin/ssh "$@"
