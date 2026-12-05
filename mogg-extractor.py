@@ -5,9 +5,10 @@ import struct
 import subprocess
 import os
 from typing import Any
-
+import readchar
 
 def make_temp_mogg_files(mogg_path, output_dir) -> str:
+    """This will raise an error on an ogg file. If needed work it out to determine if a temp ogg file is needed."""
     os.makedirs(output_dir, exist_ok=True)
     with open(mogg_path, "rb") as f:
         # Read the first 8 bytes: version (4 bytes) and Ogg start offset (4 bytes)
@@ -59,6 +60,109 @@ def generate_sidecar_data(mogg_path) -> dict[Any, Any]:
     print(json.dumps(data, indent=2))
     return data
 
+def plot(filename):
+    from pydub import AudioSegment
+    from pydub.playback import play
+    from pydub.silence import detect_leading_silence
+
+    import sounddevice as sd
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    # 1. Load the multichannel audio file (works with WAV, MP3, FLAC, etc.)
+    audio = AudioSegment.from_file(filename)
+
+    # 2. Split the audio into a list of individual mono AudioSegments
+    channels = audio.split_to_mono()
+    num_channels = len(channels)
+
+    # 3. Create a time axis in seconds
+    duration_sec = len(audio) / 1000.0
+    num_samples = len(channels[0].get_array_of_samples())
+    time = np.linspace(0, duration_sec, num=num_samples)
+
+    # 4. Set up subplots for each channel
+    fig, axes = plt.subplots(num_channels, 1, figsize=(12, 3 * num_channels), sharex=True, sharey=True)
+
+    # Handle the edge case where the file is actually mono (1 channel)
+    if num_channels == 1:
+        axes = [axes]
+
+    # 5. Extract samples and plot each channel
+    for i, channel in enumerate(channels):
+        start_ms = 0
+        trim_ms = detect_leading_silence(channel[start_ms:], silence_threshold=-50.0) + start_ms
+        print(i, "trim_ms", trim_ms)
+        samples = np.array(channel.get_array_of_samples())
+        axes[i].plot(time, samples, linewidth=0.5)
+        axes[i].set_title(f"Channel {i + 1}")
+        axes[i].set_ylabel("Amplitude")
+        axes[i].grid(True, alpha=0.3)
+        audio_segment = AudioSegment(
+            samples.tobytes(),
+            frame_rate=audio.frame_rate,
+            sample_width=samples.dtype.itemsize,
+            channels=1 if samples.ndim == 1 else samples.shape[1]
+        )
+
+        # print(audio_segment.frame_rate, audio_segment.sample_width, audio_segment.channels)
+        # trim_ms = 5000
+        # play(audio_segment[trim_ms : trim_ms + 1000])
+        # play(audio_segment[trim_ms : trim_ms + 1000])
+        # Play the audio
+        trim_ms = trim_ms // 1000 * audio.frame_rate
+        sd.play(samples[trim_ms : trim_ms + audio.frame_rate * 5], samplerate=audio.frame_rate)
+        sd.wait()  # Blocks execution until playback finishes
+        # audio_segment.export(f"output_{i:02d}.mp3", format="mp3")
+
+    axes[-1].set_xlabel("Time (seconds)")
+    plt.tight_layout()
+    plt.show()
+
+
+def play_audio_channel(file_path):
+    """Play one second of non-zero audio"""
+    from pydub import AudioSegment
+    from pydub.playback import play
+    from pydub.silence import detect_leading_silence
+    # 1. Load the audio file (supports .wav, .mp3, .ogg, etc.)
+    audio = AudioSegment.from_file(file_path)
+    print(audio.channels)
+    # Split into channels
+    raw_channels = audio.split_to_mono()
+
+    for i in range(audio.channels):
+        channel = AudioSegment.from_mono_audiosegments(raw_channels[i])
+        print("Channel Channels", channel.channels)
+
+        # 2. Find the duration (in milliseconds) of the leading silence
+        # Adjust silence_thresh (in dBFS) depending on how noisy your background is
+        trim_ms = detect_leading_silence(channel, silence_threshold=-50.0)
+
+        # 3. Slice from the end of the silence for 1000ms (1 second)
+        one_second_clip = channel[trim_ms : trim_ms + 1000]
+
+        # 4. Play the clip (this blocks until the 1 second finishes playing)
+        # play(one_second_clip)
+        play(channel[trim_ms : trim_ms + 1000])
+        yield i
+
+def interactively_build_sidecar_file(mogg_path, sidecar_path):
+    plot(mogg_path)
+    return
+    print("Press any key (or 'q' to quit):")
+    for i in play_audio_channel(mogg_path):
+        while True:
+            # Blocks until a single key is pressed, without needing Enter
+            key = readchar.readkey()
+
+            if key == readchar.key.UP:
+                print("Up arrow pressed!")
+            elif key == 'q':
+                print("Exiting...")
+                break
+            else:
+                print(f"You pressed: {repr(key)}")
 
 def list_channels(mogg_path) -> None:
     num_channels = get_num_channels(mogg_path)
@@ -134,6 +238,7 @@ def get_args():
     parser.add_argument("--generate-sidecar", "-g", action="store_true")
     parser.add_argument("--list-channels", "-l", action="store_true")
     parser.add_argument("--sidecar", "-s", action="store_true")
+    parser.add_argument("--interactive-sidecar", "-i", action="store_true")
     return parser.parse_args()
 
 
@@ -148,6 +253,9 @@ def main():
         mogg_path = make_temp_mogg_files(mogg_path, output_dir)
         if args.list_channels:
             list_channels(mogg_path)
+        elif args.interactive_sidecar:
+            sidecar_path = mogg_path.replace(".mogg", ".sidecar")
+            interactively_build_sidecar_file(mogg_path, sidecar_path)
         elif args.generate_sidecar:
             sidecar_path = mogg_path.replace(".mogg", ".sidecar")
             generate_sidecar_file(mogg_path, sidecar_path)
