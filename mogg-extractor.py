@@ -1,9 +1,31 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import struct
 import subprocess
 import os
 from typing import Any
+
+
+def make_temp_mogg_files(mogg_path, output_dir) -> str:
+    os.makedirs(output_dir, exist_ok=True)
+    with open(mogg_path, "rb") as f:
+        # Read the first 8 bytes: version (4 bytes) and Ogg start offset (4 bytes)
+        header = f.read(8)
+        version, ogg_offset = struct.unpack("<II", header)
+
+        if version != 10:  # 0x0A indicates unencrypted
+            raise ValueError(f"Unsupported or encrypted MOGG version: {version}")
+
+        # Jump directly to the start of the standard Ogg stream and read the rest
+        f.seek(ogg_offset)
+        ogg_data = f.read()
+
+    # Save the stripped single multi-channel Ogg temporarily
+    temp_ogg = os.path.join(output_dir, "temp_multichannel.ogg")
+    with open(temp_ogg, "wb") as f:
+        f.write(ogg_data)
+    return temp_ogg
 
 
 def generate_sidecar_file(mogg_path, sidecar_path):
@@ -36,6 +58,11 @@ def generate_sidecar_data(mogg_path) -> dict[Any, Any]:
 
     print(json.dumps(data, indent=2))
     return data
+
+
+def list_channels(mogg_path) -> None:
+    num_channels = get_num_channels(mogg_path)
+    print(f"Found {num_channels} channels.")
 
 
 def make_pan_argument(channels):
@@ -91,8 +118,12 @@ def get_num_channels(mogg_path) -> int:
         "-show_entries", "stream=channels", "-of", "default=noprint_wrappers=1:nokey=1",
         mogg_path
     ]
-    num_channels = int(subprocess.check_output(cmd_probe).decode().strip())
-    return num_channels
+    try:
+        num_channels = int(subprocess.check_output(cmd_probe).decode().strip())
+        return num_channels
+    except subprocess.CalledProcessError as e:
+        print(e.output)
+        print(" ".join(cmd_probe))
 
 
 def get_args():
@@ -101,6 +132,7 @@ def get_args():
     # parser.add_argument("output_dir", type=str)
     parser.add_argument("--output_format", "-f", type=str, choices=["ogg", "mp3", "wav"], default="ogg")
     parser.add_argument("--generate-sidecar", "-g", action="store_true")
+    parser.add_argument("--list-channels", "-l", action="store_true")
     parser.add_argument("--sidecar", "-s", action="store_true")
     return parser.parse_args()
 
@@ -112,7 +144,11 @@ def main():
             continue
         output_dir = os.path.splitext(mogg_path)[0]
         output_format = args.output_format
-        if args.generate_sidecar:
+
+        mogg_path = make_temp_mogg_files(mogg_path, output_dir)
+        if args.list_channels:
+            list_channels(mogg_path)
+        elif args.generate_sidecar:
             sidecar_path = mogg_path.replace(".mogg", ".sidecar")
             generate_sidecar_file(mogg_path, sidecar_path)
         elif args.sidecar:
