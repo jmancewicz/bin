@@ -35,7 +35,8 @@ def cped(source_pattern, target_pattern, move, force, recursive, dry_run):
         return
 
     for source_file in source_files:
-        is_in_git = in_git(source_file)
+        # is_in_git = in_git(source_file)
+        is_in_git = False
         dirname = os.path.dirname(source_file)
         filename = os.path.basename(source_file)
         target_file = re.sub(source_regex, target_regex, filename)

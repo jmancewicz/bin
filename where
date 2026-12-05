@@ -8,7 +8,7 @@ def where(name: str):
     locations = []
     for path in os.environ['PATH'].split(':'):
         full_path = os.path.join(path, name)
-        print("Testing " + full_path)
+        # print("Testing " + full_path)
         if os.path.exists(full_path) and os.path.isfile(full_path):
             if full_path not in locations:
                 locations.append(full_path)
