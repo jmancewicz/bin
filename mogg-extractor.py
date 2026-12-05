@@ -12,7 +12,6 @@ def generate_sidecar_file(mogg_path, sidecar_path):
     print(f"Writing sidecar to {sidecar_path}")
     with open(sidecar_path, "w") as f:
         json.dump(data, f, indent=2)
-        print(json.dumps(data, indent=2))
 
 
 def generate_sidecar_data(mogg_path) -> dict[Any, Any]:
@@ -34,10 +33,41 @@ def generate_sidecar_data(mogg_path) -> dict[Any, Any]:
 
     if n < num_channels:
         data["extra"] = list(range(n, num_channels))
+
+    print(json.dumps(data, indent=2))
     return data
 
 
-def extract_mogg_tracks(mogg_path, output_dir, output_format):
+def make_pan_argument(channels):
+    """pan=stereo|c0=0.25*c0+0.25*c2+0.25*c3+0.25*c4|c1=0.25*c1+0.25*c3+0.25*c5+0.25*c7" output.wav"""
+
+    def compose_channels(side):
+        return "+".join([f"c{c}" for c in side])
+
+    if len(channels) == 1:
+        pan = f"pan=mono|c0=c{channels[0]}"
+    else:
+        # interleaved
+        left = compose_channels(channels[0::2])
+        right = compose_channels(channels[1::2])
+        pan = f"pan=stereo|c0={left}|c1={right}"
+    return pan
+
+
+def extract_mogg_tracks_from_sidecar(mogg_path, output_dir, output_format):
+    os.makedirs(output_dir, exist_ok=True)
+    data = generate_sidecar_data(mogg_path)
+    for name, channels in data.items():
+        out_file = os.path.join(output_dir, f"{name}.{output_format}")
+        pan = make_pan_argument(channels)
+        cmd_split = [
+            "ffmpeg", "-y", "-v", "error", "-i", mogg_path, "-af", pan, out_file
+        ]
+        subprocess.run(cmd_split, check=True)
+        print(f"Saved: {out_file}")
+
+
+def extract_mogg_all_tracks(mogg_path, output_dir, output_format):
     os.makedirs(output_dir, exist_ok=True)
 
     num_channels = get_num_channels(mogg_path)
@@ -48,9 +78,7 @@ def extract_mogg_tracks(mogg_path, output_dir, output_format):
     for ch in range(num_channels):
         out_file = os.path.join(output_dir, f"track_{ch:02d}.{output_format}")
         cmd_split = [
-            "ffmpeg", "-y", "-v", "error", "-i", mogg_path,
-            "-af", f"pan=mono|c0=c{ch}",
-            out_file
+            "ffmpeg", "-y", "-v", "error", "-i", mogg_path, "-af", f"pan=mono|c0=c{ch}", out_file
         ]
         subprocess.run(cmd_split, check=True)
         print(f"Saved: {out_file}")
@@ -73,6 +101,7 @@ def get_args():
     # parser.add_argument("output_dir", type=str)
     parser.add_argument("--output_format", "-f", type=str, choices=["ogg", "mp3", "wav"], default="ogg")
     parser.add_argument("--generate-sidecar", "-g", action="store_true")
+    parser.add_argument("--sidecar", "-s", action="store_true")
     return parser.parse_args()
 
 
@@ -81,14 +110,17 @@ def main():
     for mogg_path in args.mogg_path:
         if not mogg_path.endswith(".mogg"):
             continue
+        output_dir = os.path.splitext(mogg_path)[0]
+        output_format = args.output_format
         if args.generate_sidecar:
             sidecar_path = mogg_path.replace(".mogg", ".sidecar")
             generate_sidecar_file(mogg_path, sidecar_path)
-        else:
-            output_dir = os.path.splitext(os.path.basename(mogg_path))[0]
-            output_format = args.output_format
+        elif args.sidecar:
             print(f"Extracting mogg tracks from {mogg_path}")
-            extract_mogg_tracks(mogg_path, output_dir, output_format)
+            extract_mogg_tracks_from_sidecar(mogg_path, output_dir, output_format)
+        else:
+            print(f"Extracting mogg tracks from {mogg_path}")
+            extract_mogg_all_tracks(mogg_path, output_dir, output_format)
 
 
 if __name__ == "__main__":
